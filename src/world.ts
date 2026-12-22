@@ -72,7 +72,14 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     [[.052,.212,.084,-.25],[.393,.125,.043,.38],[.478,.328,.085,-.32],
      [.892,.235,.129,.31],[.964,.477,.047,.55],[.867,.785,.158,-.28],
      [.438,.834,.069,.64],[.319,.914,.029,-.3],[.065,.69,.036,.25],[.755,.086,.033,-.57]]
-  const blocks=new T.InstancedMesh(new T.BoxGeometry(),material,count+anchors.length)
+  // Each stretch of tunnel has a loose spiral of free cubes near the flight path.
+  const debris=Array.from({length:mobile?50:96},(_,i)=>{
+    const angle=i*2.39996+rand()*.4
+    const r=1.2+rand()*4.1
+    return {x:Math.cos(angle)*r,y:Math.sin(angle)*r,z:rand()*32,
+      scale:.09+rand()*.42,phase:rand()*6,spin:rand()-.5}
+  })
+  const blocks=new T.InstancedMesh(new T.BoxGeometry(),material,count+anchors.length+debris.length)
   blocks.frustumCulled=false
   scene.add(blocks)
   const temp=new T.Object3D()
@@ -113,14 +120,15 @@ export function makeWorld(canvas: HTMLCanvasElement) {
   addEventListener('resize',resize)
   return (t:number,travel:number,opening:number,mx:number,my:number)=>{
     const fly=Math.min(1,travel*1.3)
-    const dist=travel*16+opening*12
+    const dist=travel*32+opening*18
+    const inFlight=Math.sin(Math.PI*(travel%1))**2
     uniforms.time.value=t;uniforms.flying.value=fly
     particles.material.uniforms.dist.value=dist
     const portrait=w<=720&&w<=h
-    const focusX=(portrait?.55:.657)*(1-fly)+fly*(.50+opening*.26)
-    const focusY=(portrait?.35:.49)*(1-fly)+.50*fly
+    const focusX=(portrait?.55:.657)*(1-fly)+fly*.50
+    const focusY=(portrait?.35:.49)*(1-fly)+(.50-opening*.14)*fly
     camera.setViewOffset(w,h,w*(.5-focusX),h*(.5-focusY),w,h)
-    camera.position.set(mx*.37+Math.sin(travel*3)*1.1,my*.32+Math.sin(travel*5)*.48,0)
+    camera.position.set(mx*.37+Math.sin(travel*3)*.6,my*.32+Math.sin(travel*5)*.32,0)
     camera.rotation.z=Math.sin(travel*3.14)*.15+opening*.46
     for(let i=0;i<count;i++){
       const a=items[i], z=((a.z-dist-(a.rot>1?t*.54:0))%58+58)%58
@@ -141,6 +149,16 @@ export function makeWorld(canvas: HTMLCanvasElement) {
       temp.updateMatrix()
       blocks.setMatrixAt(count+i,temp.matrix)
     })
+    debris.forEach((b,i)=>{
+      const z=((b.z-dist-t*.4)%32+32)%32
+      const a=b.phase+travel*.63+t*b.spin*.25
+      temp.position.set(b.x*Math.cos(a)-b.y*Math.sin(a),b.x*Math.sin(a)+b.y*Math.cos(a),-z)
+      temp.rotation.set(a*1.4,a*.6,a+b.phase)
+      const fade=Math.min(1,(32-z)*.5,z*.8)
+      temp.scale.setScalar(b.scale*fade*Math.min(1,inFlight*3+opening*.58))
+      temp.updateMatrix()
+      blocks.setMatrixAt(count+anchors.length+i,temp.matrix)
+    })
     blocks.instanceMatrix.needsUpdate=true
     renderer.render(scene,camera)
   }
@@ -157,9 +175,9 @@ function canvasTunnel(canvas:HTMLCanvasElement){
     if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
     ctx.clearRect(0,0,w,h)
     const portrait=w<=720&&w<=h
-    const cx=w*((portrait?.55:.657)*(1-fly)+fly*(.50+opening*.26))
-    const cy=h*((portrait?.35:.49)*(1-fly)+.5*fly)
-    const dist=travel*9+opening*7+t*.28
+    const cx=w*((portrait?.55:.657)*(1-fly)+fly*.50)
+    const cy=h*((portrait?.35:.49)*(1-fly)+(.5-opening*.14)*fly)
+    const dist=travel*24+opening*12+t*.28
     const sorted=blocks.map(b=>({...b,z:((b.d-dist)%30+30)%30})).sort((a,b)=>b.z-a.z)
     for(const b of sorted){
       if(b.z<.5)continue

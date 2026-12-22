@@ -1,5 +1,6 @@
 import {makeWorld} from './world'
-import {sections,renderPage,num} from './content'
+import {sections,num} from './content'
+import {makeOrbit} from './orbit'
 import {scramble,assemble,toggleAudio,pulse} from './effects'
 
 const $=<E extends HTMLElement=HTMLElement>(selector:string)=>document.querySelector<E>(selector)!
@@ -13,6 +14,8 @@ let px=0,py=0,mx=0,my=0,last=0
 let timer=0,booting=true
 let dirty=true
 const world=makeWorld($('#world'))
+const showOrbit=makeOrbit(dialog,navigate,reduced)
+let origin=0,departed=0,duration=0
 const hashIndex=()=>sections.findIndex(s=>s.toLowerCase()===location.hash.slice(1))
 const draw= (now:number)=>{
   const dt=Math.min(.05,(now-last)*.001)
@@ -21,16 +24,16 @@ const draw= (now:number)=>{
   dirty=false
   last=now
   const ease=reduced?1:1-Math.exp(-dt*5.7)
-  travel+=(index-travel)*ease
-  if(Math.abs(travel-index)<.001)travel=index
+  const phase=duration?Math.min(1,Math.max(0,(now-departed)/duration)):1
+  travel=origin+(index-origin)*phase*phase*(3-2*phase)
   opening+=(Number(expanded)-opening)*ease
   mx+=(px-mx)*ease;my+=(py-my)*ease
   const t=reduced?0:now/1000
   const fly=Math.min(1,travel*1.3)
   const mobile=matchMedia('(max-width:720px) and (orientation:portrait)').matches
-  const center=(mobile?55:65.7)*(1-fly)+(50+26*opening)*fly
+  const center=(mobile?55:65.7)*(1-fly)+50*fly
   light.style.setProperty('--cx',center+'%')
-  light.style.setProperty('--cy',((mobile?35:49)*(1-fly)+50*fly)+'%')
+  light.style.setProperty('--cy',((mobile?35:49)*(1-fly)+(50-opening*14)*fly)+'%')
   $('#space').style.setProperty('--cx',light.style.getPropertyValue('--cx'))
   $('#space').style.setProperty('--cy',light.style.getPropertyValue('--cy'))
   $('#space').style.setProperty('--cover',String(1-fly))
@@ -40,16 +43,17 @@ const draw= (now:number)=>{
   home.style.setProperty('--dy',-my*8+'px')
   const diff=travel-index
   if(index>0){
-    gate.style.opacity=String(Math.max(0,1-Math.abs(diff)*1.3))
+    const approach=Math.max(0,1-Math.abs(diff)*3.6)
+    gate.style.opacity=String(approach*Math.max(0,1-opening**3*1.7))
+    gate.style.pointerEvents=approach>.5?'auto':'none'
     gate.style.setProperty('--bob',Math.sin(t*1.1)*9+'px')
     gate.style.setProperty('--roll',Math.sin(t*.65)*2+'deg')
-    gate.style.transform=`translate(-50%,-50%) translateX(${opening*26}vw)
-      scale(${Math.max(.001,Math.pow(2.45,diff*2))*(1+opening*.12)}) rotate(${diff*27+opening*20}deg)`
+    gate.style.transform=`translate(-50%,-50%) scale(${(.08+.92*approach)*(1+opening**2*6)}) rotate(${(1-approach)*-38+opening*16}deg)`
   }
   world(t,travel,opening,mx,my)
 }
 function tick(now:number){
-  draw(now)
+  if(!booting||dirty)draw(now)
   if(!reduced)requestAnimationFrame(tick)
 }
 function refresh(){
@@ -67,13 +71,16 @@ function ready(){
   booting=false
   document.body.classList.add('ready')
   if(!reduced&&portrait.naturalWidth)assemble($('#ascii'),portrait)
-  else portrait.style.opacity='1'
-  setTimeout(()=>$('#boot').remove(),450)
+  else portrait.style.setProperty('--reveal','1')
+  setTimeout(()=>$('#boot')?.remove(),720)
 }
 function select(n:number){
   if(n<0||n>end)return
   if(booting&&n)ready()
   if(n!==index){
+    origin=travel
+    departed=performance.now()
+    duration=reduced?0:Math.abs(n-index)===1?1720:1100
     pulse()
     if(index&&!reduced&&Math.abs(travel-index)<.22){
       const old=gate.cloneNode(true) as HTMLElement
@@ -105,58 +112,46 @@ function select(n:number){
   })
   refresh()
 }
-function openPanel(n:number){
+function enter(n:number){
   ready()
   window.clearTimeout(timer)
   if(n)select(n)
   expanded=true
+  document.body.classList.add('inside')
   pulse()
   refresh()
   timer=window.setTimeout(()=>{
-    $('#trail').textContent=n?num(n)+' / '+sections[n]:'JoshMango'
-    $('article').innerHTML=renderPage(n)
-    $('.panel').scrollTop=0
-    dialog.showModal()
-    $('#close').focus()
-    const copy=document.getElementById('copy')
-    if(copy)copy.onclick=async()=>{
-      try{
-        await navigator.clipboard.writeText('https://github.com/JoshMango')
-        copy.textContent='Copied ✓'
-      } catch {copy.textContent='github.com/JoshMango'}
-    }
-  },reduced||!n?0:420)
+    showOrbit(n)
+    if(!dialog.open)dialog.showModal()
+    $('#close').focus({preventScroll:true})
+  },reduced||!n?0:440)
 }
-function closePanel(){
+function leave(){
   window.clearTimeout(timer)
   expanded=false
+  document.body.classList.remove('inside')
   dialog.close()
   refresh()
   if(location.hash)history.replaceState(null,'',location.pathname+location.search)
 }
 function navigate(n:number){
-  closePanel()
+  leave()
   select(n)
   if(n){
     history.pushState(null,'','#'+sections[n].toLowerCase())
-    openPanel(n)
+    enter(n)
   }
 }
 addEventListener('popstate',()=>{
   const n=hashIndex()
-  if(n>0)openPanel(n)
-  else closePanel()
+  if(n>0)enter(n)
+  else leave()
 })
-dialog.addEventListener('cancel',e=>{e.preventDefault();closePanel()})
-dialog.onclick=e=>{
-  if(e.target===dialog)closePanel()
-  const jump=(e.target as Element).closest<HTMLElement>('[data-go]')
-  if(jump)navigate(Number(jump.dataset.go))
-}
-$('#menuBtn').onclick=()=>openPanel(0)
-$('#close').onclick=closePanel
+dialog.addEventListener('cancel',e=>{e.preventDefault();leave()})
+$('#menuBtn').onclick=()=>enter(0)
+$('#close').onclick=leave
 $('#brand').onclick=()=>{
-  closePanel()
+  leave()
   ready()
   select(0)
   if(!reduced)for(const animation of $('.signature').getAnimations({subtree:true})){
@@ -180,12 +175,12 @@ sections.forEach((s,i)=>{
 })
 let lastWheel=-900,lastStep=-900,total=0
 addEventListener('wheel',e=>{
-  if(expanded||e.ctrlKey)return
+  if(expanded||booting||e.ctrlKey)return
   const now=performance.now()
   if(now-lastWheel>150)total=0
   const burst=now-lastWheel<105
   lastWheel=now
-  if(now-lastStep<(burst?710:390))return
+  if(now-lastStep<(reduced?350:burst?1560:1240))return
   total+=e.deltaY*(e.deltaMode===1?20:1)
   if(Math.abs(total)<30)return
   select(index+Math.sign(total))
@@ -193,7 +188,7 @@ addEventListener('wheel',e=>{
 },{passive:true})
 let startY:number|undefined,startX=0
 addEventListener('touchstart',e=>{
-  startY=expanded||e.touches.length!==1?undefined:e.touches[0].clientY
+  startY=expanded||booting||e.touches.length!==1?undefined:e.touches[0].clientY
   startX=e.touches[0].clientX
 },{passive:true})
 addEventListener('touchend',e=>{
@@ -210,7 +205,7 @@ addEventListener('touchend',e=>{
 },{passive:false})
 addEventListener('keydown',e=>{
   if(expanded){
-    if(e.key==='Escape'){e.preventDefault();closePanel()}
+    if(e.key==='Escape'){e.preventDefault();leave()}
     return
   }
   if(e.metaKey||e.ctrlKey||e.altKey)return
@@ -225,13 +220,15 @@ addEventListener('keydown',e=>{
   e.preventDefault()
 })
 select(0)
+$('#boot').onclick=ready
 requestAnimationFrame(tick)
-if(hashIndex()>0)openPanel(hashIndex())
+if(hashIndex()>0)enter(hashIndex())
 else if(reduced)ready()
 else{
-  portrait.style.opacity='0'
-  setTimeout(()=>{if(booting)scramble($('#boot b'),'JoshMango',480)},420)
-  setTimeout(ready,1020)
+  portrait.style.setProperty('--reveal','0')
+  // 800 ms of black, 1.55 s fade, three full seconds of legible type, then scramble.
+  setTimeout(()=>{if(booting)scramble($('#boot b'),'JoshMango',530)},5350)
+  setTimeout(ready,5820)
   const roles=['Full-stack Developer','Android Developer','Python Developer']
   let i=0
   setInterval(()=>{

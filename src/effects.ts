@@ -19,7 +19,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
   const chars: {x:number;y:number;r:number;g:number;b:number;drift:number}[]=[]
   for(let y=0;y<370;y+=4)for(let x=0;x<385;x+=3){
     const k=(x+y*385)*4
-    if(rgba[k]<30)continue
+    if(rgba[k]<42||rgba[k+3]<48)continue
     chars.push({x:x*2,y:y*2,r:rgba[k],g:rgba[k+1],b:rgba[k+2],drift:(Math.random()-.5)*540})
   }
   ctx.font='9px monospace'
@@ -27,7 +27,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
   function paint(now:number){
     const p=Math.min(1,(now-start)/1550)
     ctx.clearRect(0,0,770,740)
-    portrait.style.opacity=String(Math.max(0,(p-.24)/.76))
+    portrait.style.setProperty('--reveal',String(Math.max(0,(p-.24)/.76)))
     ctx.globalAlpha=Math.min(1,(1-p)*1.8)
     for(const c of chars){
       ctx.fillStyle=`rgb(${c.r*2+55},${c.g*1.6+10},${c.b*1.6+20})`
@@ -42,7 +42,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     ctx.globalAlpha=.65
     for(let i=0;i<9;i++) {
       const y=Math.random()*250+50,h=Math.random()*4,x=Math.random()*140+70
-      ctx.drawImage(portrait,x,y,145,h,x*2+(Math.random()-.5)*90,y*2,290,h*2)
+      ctx.drawImage(data.canvas,x,y,145,h,x*2+(Math.random()-.5)*90,y*2,290,h*2)
     }
     setTimeout(()=>ctx.clearRect(0,0,770,740),110)
   },4800)

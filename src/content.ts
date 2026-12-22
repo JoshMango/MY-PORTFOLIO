@@ -10,40 +10,49 @@ const projects=[
   ['Encryption_Py','Encryption_Py','Python · Tkinter','A desktop experiment in cryptography.','A small educational tool for turning text into ciphertext and recovering it with a password. A Tkinter window handles message input and displays the result.'],
   ['TsundereAIGirlfriend','Tsundere-AI-Girlfriend','Python · Gemini · edge-tts','A character with a voice.','Mika lives in a desktop chat window. Messages pair Gemini responses with selectable text-to-speech voices and swappable portraits.']
 ]
-const projectList=projects.map(([title,slug,stack,tag,summary,demo],i)=>`
-  <details name="projects" ${i===0?'open':''}>
-    <summary><small>${num(i+1)}</small><b>${title}</b><span></span></summary>
-    <div class="project">
-      <h3>${tag}</h3><p>${summary}</p><div class="stack">${stack}</div>
-      ${link('View repository',github+'/'+slug)} ${demo?link('Live site',demo):''}
-    </div>
-  </details>`).join('')
-const rows=(pairs:string[][])=>pairs.map(([title,desc])=>`<section><h3>${title}</h3><p>${desc}</p></section>`).join('')
-export const pages=[
-  sections.map((name,i)=>`<button class="jump" data-go="${i}"><small>${num(i)}</small>${name}<span>↗</span></button>`).join(''),
-  `<p class="lead">I’m Joshua Mangubat, a full-stack developer who builds for the web, Android and desktop.</p>`+rows([
-    ['Android developer','I work with location, live updates and the small decisions that keep groups in sync, from the next shuttle to the next stop on a road trip.'],
-    ['Web developer','I build storefronts and planning tools where the interface has to make a lot of data easy to compare.'],
-    ['Python developer','I use desktop apps to explore ideas like voice interaction and password-based encryption.']
-  ]),
-  projectList+`<div class="more">${link('All repositories',github+'?tab=repositories')}</div>`,
-  rows([
-    ['Web','TypeScript, JavaScript, React, Next.js, HTML and CSS'],
-    ['Android','Kotlin, Java, Jetpack Compose, CameraX and ML Kit'],
-    ['Backend & data','PHP, Laravel, Blade, Firebase Authentication and Realtime Database'],
-    ['Desktop & voice','Python, Tkinter, Gemini and edge-tts'],
-    ['Tools','Git, GitHub, Android Studio, Gradle, pnpm and Vercel']
-  ]),
-  `<p class="lead">I go by JoshMango online. My name is Joshua Mangubat.</p>
-    <p>Two of my Android projects answer a similar question. Where is everyone? In MyWay, it’s friends trying to meet up on a trip. In Passakay, it’s students looking for the next shuttle on campus.</p>
-    <p>My web projects help people compare options. ReyKenTrade is about finding tires for a car. My Genshin dashboard lets players see which pieces of gear are worth moving between characters.</p>
-    <p>On the desktop, I’ve used Python to explore text encryption and give a chat character a voice.</p>`,
-  `<p class="lead">Find me on GitHub as <b>@JoshMango</b>.</p>
-    <p>Have a question about one of my projects? Open an issue on its repository and tell me what you’re working on.</p>
-    <div class="more">${link('GitHub profile',github)} ${link('Browse repositories',github+'?tab=repositories')}</div>
-    <button id="copy">Copy profile link</button>`
-]
-export function renderPage(i:number) {
-  return `<h2 id="heading">${i===0?'Menu':sections[i]}</h2>`+pages[i]+
-    (i?`<button class="jump next" data-go="${(i+1)%sections.length}">${i===5?'Back to intro':'Next / '+sections[i+1]}<span>→</span></button>`:'')
+export type Topic = {
+  name:string
+  label?:string
+  icon:string
+  description:string
+  meta?:string
+  links?:string
 }
+
+const topics:Topic[][]=[
+  [],
+  [
+    {name:'Android developer',label:'Android',icon:'phone',description:'I work with maps, live location and group coordination, from finding the next campus shuttle to planning a stop on a road trip.',meta:'MyWay / Passakay'},
+    {name:'Web developer',label:'Web',icon:'web',description:'I build storefronts and planning tools where the interface has to make a lot of data easy to compare.',meta:'ReyKenTrade / MyGenshinDashboard'},
+    {name:'Python developer',label:'Python',icon:'code',description:'I use desktop applications to explore voice interaction and password-based encryption.',meta:'Encryption_Py / TsundereAIGirlfriend'}
+  ],
+  projects.map(([name,slug,meta,,summary,demo],i)=>({
+    name,meta,description:summary,
+    icon:['pin','bus','star','wheel','lock','chat'][i],
+    label:['MyWay','Passakay','MyGenshin<br>Dashboard','ReyKenTrade','Encryption<br>_Py','Tsundere AI<br>Girlfriend'][i],
+    links:link('Repository',github+'/'+slug)+(demo?link('Live site',demo):'')
+  })),
+  [
+    {name:'Web',icon:'web',description:'TypeScript, JavaScript, React, Next.js, HTML and CSS',meta:'Interfaces and web applications'},
+    {name:'Android',icon:'phone',description:'Kotlin, Java, Jetpack Compose, CameraX and ML Kit',meta:'Mobile development'},
+    {name:'Backend & data',label:'Backend',icon:'data',description:'PHP, Laravel, Blade, Firebase Authentication and Realtime Database',meta:'Services and storage'},
+    {name:'Desktop & voice',label:'Desktop',icon:'chat',description:'Python, Tkinter, Gemini and edge-tts',meta:'Desktop applications'},
+    {name:'Tools',icon:'code',description:'Git, GitHub, Android Studio, Gradle, pnpm and Vercel',meta:'Development and deployment'}
+  ],
+  [
+    {name:'Joshua Mangubat',label:'Identity',icon:'person',description:'I go by JoshMango online. I build Android apps, web applications and small desktop tools.',meta:'Full-stack developer'},
+    {name:'Finding people',label:'Maps',icon:'pin',description:'Two of my Android projects answer a similar question. Where is everyone? In MyWay, it’s friends trying to meet up on a trip. In Passakay, it’s students looking for the next shuttle on campus.'},
+    {name:'Comparing options',label:'Web apps',icon:'web',description:'ReyKenTrade is about finding tires for a car. My Genshin dashboard lets players see which pieces of gear are worth moving between characters.'},
+    {name:'Desktop experiments',label:'Experiments',icon:'code',description:'On the desktop, I’ve used Python to explore text encryption and give a chat character a voice.'}
+  ],
+  [
+    {name:'@JoshMango',label:'GitHub',icon:'person',description:'Find me on GitHub and follow what I’m building.',links:link('GitHub profile',github)+'<button id="copy" class="link">Copy link</button>'},
+    {name:'Repositories',label:'Code',icon:'code',description:'Browse the full collection of public projects, read the source code and explore the commit history.',links:link('All repositories',github+'?tab=repositories')},
+    {name:'Project questions',label:'Questions',icon:'chat',description:'Have a question or found a bug? Choose the project on GitHub and open an issue with the details.',links:link('Choose a project',github+'?tab=repositories')}
+  ]
+]
+topics[0]=sections.map((name,i)=>({
+  name,icon:['home','person','cube','code','star','chat'][i],
+  description:['Return to the portrait and signature.','Explore my work across Android, web and desktop.','Browse six selected projects.','See the technologies behind the projects.','Get to know Joshua Mangubat.','Find me on GitHub.'][i]
+}))
+export {topics}

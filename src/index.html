@@ -14,7 +14,7 @@
   <div class="shade"></div>
   <div id="home">
     <div class="art">
-      <img id="portrait" src="./assets/portrait.png" alt="Masked figure with silver hair surrounded by red flames" draggable="false">
+      <img id="portrait" src="./assets/outline.png" alt="A masked figure drawn with silver and crimson contours" draggable="false">
       <canvas id="ascii" aria-hidden="true"></canvas>
       <svg class="signature" viewBox="0 0 840 360" role="img" aria-label="Josh’s signature">
         <defs>
@@ -62,12 +62,22 @@
     <button id="audio" aria-pressed="false"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span>Sound <span id="mode">Off</span></button>
   </footer>
   <dialog id="details" aria-labelledby="heading">
-    <div class="panel">
-      <div class="panelbar"><span id="trail"></span><button id="close">Close <span>×</span></button></div>
-      <article></article>
+    <div class="room-nav">
+      <button id="close" aria-label="Back to flight">← Back</button>
+      <span class="hint">Drag to rotate</span>
+      <button id="next"></button>
+    </div>
+    <div class="orbit">
+      <h2 id="heading"></h2>
+      <div id="ring"></div>
+    </div>
+    <article id="caption" aria-live="polite" aria-atomic="true"></article>
+    <div class="orbit-controls">
+      <button id="previous" aria-label="Previous topic">←</button>
+      <button id="forward" aria-label="Next topic">→</button>
     </div>
   </dialog>
-  <div id="boot"><div>Hello, <b>JoshMango</b><em>_</em></div></div>
+  <div id="boot"><div data-word="Hello, JoshMango">Hello, <b>JoshMango</b></div></div>
   <noscript>JavaScript is required for the 3D tour. <a href="https://github.com/JoshMango">Explore Josh's work on GitHub.</a></noscript>
   <script type="module" src="./main.ts"></script>
 </body>

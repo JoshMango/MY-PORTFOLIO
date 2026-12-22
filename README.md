@@ -19,7 +19,7 @@ Run `npm run build` to type-check and rebuild the portable page after editing. U
 
 ## Navigation
 
-Use the wheel, swipe vertically, press the arrow keys or use the side navigation. Select a cube to enter its section. Escape closes the panel. The menu offers direct links, including `#projects`. Reduced motion uses still frames, and a canvas fallback covers browsers without WebGL 2.
+The greeting fades in from black and holds for three seconds. Click or press Escape to skip it. Use the wheel, swipe vertically, press the arrow keys or use the side navigation. Select a cube to enter its section. Drag the ring or use the left and right keys to rotate. Hover, focus or tap a topic to see its description and links. Escape returns to the flight. Sections support direct links such as `#projects`. Reduced motion uses still frames, and a canvas fallback covers browsers without WebGL 2.
 
 ## Editing
 
@@ -27,6 +27,7 @@ Use the wheel, swipe vertically, press the arrow keys or use the side navigation
 - `src/index.html` holds the intro and the pen paths that reveal the custom lettering.
 - `scripts/signature.mjs` defines the four letterforms of Josh Signature. Run `npm run font` after editing the outlines to regenerate the OpenType file.
 - `src/world.ts` renders the tunnel, lighting and particles.
+- `src/orbit.ts` positions the smaller topic cubes and handles dragging and hover previews.
 - `src/main.ts` handles navigation and camera movement.
 - `src/effects.ts` handles the portrait, text effects and audio.
 - `src/style.css` controls typography, the interface and responsive layout.
