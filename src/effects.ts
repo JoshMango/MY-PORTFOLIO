@@ -33,19 +33,85 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
       ctx.fillStyle=`rgb(${c.r*2+55},${c.g*1.6+10},${c.b*1.6+20})`
       ctx.fillText(letters[Math.floor(Math.random()*letters.length)],c.x+c.drift*(1-p)**4,c.y+Math.sin(c.drift)*80*(1-p)**3)
     }
-    if(p<1)requestAnimationFrame(paint)
   }
-  requestAnimationFrame(paint)
-  // Occasional displaced scan strips taken directly from the supplied portrait.
-  setInterval(()=>{
-    if(document.hidden||document.body.dataset.index!=='0'||document.querySelector('dialog[open]'))return
-    ctx.globalAlpha=.65
-    for(let i=0;i<9;i++) {
-      const y=Math.random()*250+50,h=Math.random()*4,x=Math.random()*140+70
-      ctx.drawImage(data.canvas,x,y,145,h,x*2+(Math.random()-.5)*90,y*2,290,h*2)
+  // Once the ASCII reveal finishes, reuse its canvas for the moving ink.
+  const ink=animateInk(canvas,ctx,portrait)
+  return (now:number)=>{
+    if(now-start<1550)paint(now)
+    else ink((now-start-1550)/1000)
+  }
+}
+
+// Quadratic paths in the original artwork's coordinates. Each follows one
+// contour, leaving the eye and the separate signature layer untouched.
+const contours=[
+  // start x/y, control x/y, end x/y, radius, period, phase
+  [800,112,610,60,370,361,109,4.8,.16],
+  [832,178,1020,275,910,544,92,4.1,.58],
+  [170,456,368,526,487,756,102,5.4,.75],
+  [1060,559,927,637,862,787,94,4.7,.29],
+  [575,400,492,527,562,702,65,4.3,.46],
+  [604,570,731,699,803,586,59,5.9,.05]
+]
+
+function animateInk(canvas:HTMLCanvasElement,ctx:CanvasRenderingContext2D,portrait:HTMLImageElement){
+  const size=portrait.naturalWidth
+  const stamp=document.createElement('canvas')
+  stamp.width=stamp.height=192
+  const brush=stamp.getContext('2d')!
+  const fade=brush.createRadialGradient(96,96,0,96,96,96)
+  fade.addColorStop(0,'#000')
+  fade.addColorStop(.45,'#000d')
+  fade.addColorStop(1,'#0000')
+  brush.fillStyle=fade
+  brush.fillRect(0,0,192,192)
+  const breaks=[[375,312,-1],[938,450,1],[359,547,-1],[769,141,1],[935,640,1],[535,584,-1]]
+  let last=-1
+  return (time:number)=>{
+    if(time-last<1/30)return
+    const resolution=Math.min(size,Math.ceil(canvas.clientWidth*devicePixelRatio))
+    if(last<0||canvas.width!==resolution){
+      canvas.width=canvas.height=resolution
+      ctx.scale(canvas.width/size,canvas.height/size)
+      canvas.classList.add('ink')
+      portrait.style.setProperty('--reveal','0')
     }
-    setTimeout(()=>ctx.clearRect(0,0,770,740),110)
-  },4800)
+    last=time
+    ctx.clearRect(0,0,size,size)
+    ctx.globalAlpha=1
+    ctx.globalCompositeOperation='source-over'
+    ctx.drawImage(portrait,0,0,size,size)
+    ctx.globalCompositeOperation='destination-out'
+    for(const [x0,y0,cx,cy,x1,y1,r,period,phase] of contours){
+      const u=(time/period+phase)%1,v=1-u
+      const x=v*v*x0+2*v*u*cx+u*u*x1
+      const y=v*v*y0+2*v*u*cy+u*u*y1
+      ctx.globalAlpha=.94*Math.sin(Math.PI*u)**2*Math.min(1,time*2)
+      ctx.drawImage(stamp,x-r,y-r,r*2,r*2)
+    }
+
+    // Brief stepped breaks alternate between hair and armor. Move the actual
+    // line fragments and let them settle back into their original positions.
+    const burst=Math.floor(time/2.35)
+    const p=(time%2.35-.72)/.46
+    if(p<0||p>=1)return
+    const [x,y,dir]=breaks[burst%breaks.length]
+    const strength=Math.sin(p*Math.PI)
+    const step=Math.floor(p*6)
+    for(let i=0;i<7;i++){
+      const sy=y-43+i*12+Math.floor(p*20)
+      const sx=x-78+Math.round(18*Math.sin(i*37))
+      const h=[2,7,3,10,2,5,2][i]
+      const offset=Math.round(dir*strength*(25+36*Math.sin(i*23+step*4)))
+      ctx.globalCompositeOperation='destination-out'
+      ctx.globalAlpha=strength*.88
+      ctx.fillStyle='#000'
+      ctx.fillRect(sx,sy,156,h)
+      ctx.globalCompositeOperation='source-over'
+      ctx.globalAlpha=strength*.97
+      ctx.drawImage(portrait,sx,sy,156,h,sx+offset,sy,156,h)
+    }
+  }
 }
 
 let audio:AudioContext|undefined

@@ -12,6 +12,7 @@ const end=sections.length-1
 let index=0,travel=0,opening=0,expanded=false
 let px=0,py=0,mx=0,my=0,last=0
 let timer=0,booting=true
+let drawInk:((now:number)=>void)|undefined
 let dirty=true
 const world=makeWorld($('#world'))
 const showOrbit=makeOrbit(dialog,navigate,reduced)
@@ -41,6 +42,7 @@ const draw= (now:number)=>{
   home.style.transform=`scale(${1+fly*.65})`
   home.style.setProperty('--dx',mx*11+'px')
   home.style.setProperty('--dy',-my*8+'px')
+  if(!expanded&&travel<.45)drawInk?.(now)
   const diff=travel-index
   if(index>0){
     const approach=Math.max(0,1-Math.abs(diff)*3.6)
@@ -70,8 +72,12 @@ function ready(){
   if(!booting)return
   booting=false
   document.body.classList.add('ready')
-  if(!reduced&&portrait.naturalWidth)assemble($('#ascii'),portrait)
-  else portrait.style.setProperty('--reveal','1')
+  if(reduced)portrait.style.setProperty('--reveal','1')
+  else {
+    const reveal=()=>{drawInk=assemble($('#ascii'),portrait)}
+    if(portrait.complete&&portrait.naturalWidth)reveal()
+    else portrait.addEventListener('load',reveal,{once:true})
+  }
   setTimeout(()=>$('#boot')?.remove(),720)
 }
 function select(n:number){
@@ -226,6 +232,13 @@ if(hashIndex()>0)enter(hashIndex())
 else if(reduced)ready()
 else{
   portrait.style.setProperty('--reveal','0')
+  // Both intro layers share the decoded hero image, including in the offline build.
+  for(let i=0;i<2;i++){
+    const layer=new Image()
+    layer.alt=''
+    layer.src=portrait.src
+    $('#echo').append(layer)
+  }
   // 800 ms of black, 1.55 s fade, three full seconds of legible type, then scramble.
   setTimeout(()=>{if(booting)scramble($('#boot b'),'JoshMango',530)},5350)
   setTimeout(ready,5820)
