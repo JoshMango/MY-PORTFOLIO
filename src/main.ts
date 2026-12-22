@@ -158,7 +158,7 @@ $('#menuBtn').onclick=()=>openPanel(0)
 $('#close').onclick=closePanel
 $('#brand').onclick=()=>{closePanel();ready();select(0)}
 $('#scroll').onclick=()=>select((index+1)%sections.length)
-cube.onclick=()=>navigate(index)
+cube.onclick=()=>{if(!expanded)navigate(index)}
 $('#audio').onclick=()=>{
   const on=toggleAudio()
   $('#audio').setAttribute('aria-pressed',String(on))
@@ -184,16 +184,23 @@ addEventListener('wheel',e=>{
   select(index+Math.sign(total))
   total=0;lastStep=now
 },{passive:true})
-let startY:number|undefined
+let startY:number|undefined,startX=0
 addEventListener('touchstart',e=>{
   startY=expanded||e.touches.length!==1?undefined:e.touches[0].clientY
+  startX=e.touches[0].clientX
 },{passive:true})
 addEventListener('touchend',e=>{
   if(expanded||startY===undefined)return
   const dy=startY-e.changedTouches[0].clientY
+  const dx=startX-e.changedTouches[0].clientX
   if(Math.abs(dy)>38)select(index+Math.sign(dy))
+  // Some touch browsers suppress the synthetic click just after a swipe.
+  else if(index&&Math.hypot(dx,dy)<14&&cube.contains(e.target as Node)){
+    if(e.cancelable)e.preventDefault()
+    navigate(index)
+  }
   startY=undefined
-})
+},{passive:false})
 addEventListener('keydown',e=>{
   if(expanded){
     if(e.key==='Escape'){e.preventDefault();closePanel()}
