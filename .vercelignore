@@ -1,0 +1,5 @@
+.work/
+portfolio-input/
+node_modules/
+dist/
+.env*
