@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"/>
+  <meta name="theme-color" content="#070406"/>
+  <title>JoshMango — Joshua Mangubat · Software Developer</title>
+  <meta name="description" content="Explore Joshua Mangubat’s work in Android development, web applications and Python through an interactive 3D portfolio."/>
+  <link rel="icon" href="./assets/jm.svg?inline" type="image/svg+xml"/>
+  <link rel="stylesheet" href="./style.css"/>
+</head>
+<body>
+  <div id="space" aria-hidden="true"><div id="light"></div><canvas id="world"></canvas></div>
+  <div class="shade"></div>
+  <div id="home">
+    <div class="art">
+      <img id="portrait" src="./assets/portrait.png" alt="Masked figure with silver hair surrounded by red flames" draggable="false">
+      <canvas id="ascii" aria-hidden="true"></canvas>
+      <svg class="signature" viewBox="0 0 840 360" role="img" aria-label="Josh’s signature">
+        <defs>
+          <mask id="pen" maskUnits="userSpaceOnUse" x="0" y="0" width="840" height="360">
+            <g fill="none" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="22">
+              <path pathLength="1" style="--start:.55s;--duration:1.05s" d="M229 72 Q246 25 244 72 C235 181 148 294 69 330 C33 345 77 294 93 281 Q172 211 333 114"/>
+              <path pathLength="1" style="--start:1.56s;--duration:.38s" d="M327 115 C363 84 373 120 338 141 C311 151 324 121 346 106 Q360 100 355 112 Q354 135 390 106"/>
+              <path pathLength="1" style="--start:1.91s;--duration:.3s" d="M383 113 L408 85 C392 112 410 141 374 135 Q367 133 376 125 L378 137 Q400 139 431 101"/>
+              <path pathLength="1" style="--start:2.18s;--duration:.47s" d="M427 108 C493 24 487 20 465 44 Q438 90 416 139 Q469 83 449 119 Q439 148 490 94"/>
+              <path pathLength="1" style="--start:2.6s;--duration:.5s" d="M490 94 Q454 157 402 214 C443 149 581 68 664 8"/>
+            </g>
+          </mask>
+        </defs>
+        <text mask="url(#pen)" fill="currentColor" x="0" y="144">Josh</text>
+        <g fill="none" stroke="currentColor" stroke-linecap="round">
+          <path pathLength="1" style="--start:3.25s;--duration:.45s" stroke-width="3.6" d="M12 242 C142 213 245 193 352 150 S609 76 827 40"/>
+          <path pathLength="1" style="--start:3.94s;--duration:.09s" stroke-width="6" d="M234 27l3 2"/>
+          <path pathLength="1" style="--start:4.16s;--duration:.1s" stroke-width="4" d="M684 43q9 0 19 -7"/>
+          <path pathLength="1" style="--start:4.36s;--duration:.1s" stroke-width="4" d="M726 34l20 -6"/>
+        </g>
+      </svg>
+    </div>
+    <main class="intro">
+      <div class="eyebrow"><i></i> Joshua Mangubat</div>
+      <h1 aria-label="JoshMango"><span>Josh</span><span>Mango</span></h1>
+      <div class="role"><span aria-hidden="true">&gt;_</span> <span id="roleText">Full-stack Developer</span><i></i></div>
+    </main>
+  </div>
+  <div id="gate" hidden>
+    <button id="cube"><span class="solid">
+      <span class="face top"></span><span class="face side"></span>
+      <span class="face front"><small id="counter"></small><strong id="section"></strong><span class="enter">Enter <span>↗</span></span></span>
+    </span></button>
+  </div>
+  <header>
+    <button id="brand" aria-label="Back to intro and replay signature" title="Replay signature"><img src="./assets/jm.svg" alt="JM"></button>
+    <nav>
+      <a href="https://github.com/JoshMango" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="currentColor" width="19" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.66 22.6c.58.1.79-.25.79-.55v-2.16c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.05-.72.08-.71.08-.71 1.17.08 1.78 1.2 1.78 1.2 1.04 1.78 2.72 1.26 3.39.96.1-.76.41-1.27.74-1.56-2.58-.29-5.29-1.29-5.29-5.74 0-1.27.45-2.31 1.2-3.12-.13-.3-.53-1.48.11-3.08 0 0 .98-.32 3.19 1.19a11.03 11.03 0 0 1 5.8 0c2.21-1.51 3.19-1.19 3.19-1.19.64 1.6.24 2.78.12 3.08.74.81 1.19 1.85 1.19 3.12 0 4.46-2.72 5.44-5.31 5.73.42.36.79 1.06.79 2.15v3.2c0 .31.21.66.8.55A11.6 11.6 0 0 0 12 .7Z"/></svg>GitHub</a>
+      <button id="menuBtn" aria-haspopup="dialog">Menu <i></i></button>
+    </nav>
+  </header>
+  <aside aria-label="Section navigation" id="rail"></aside>
+  <footer>
+    <button id="scroll"><span class="circle"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M12 3v18M5 14l7 7 7-7"/></svg></span><span id="cue">Scroll to explore</span></button>
+    <button id="audio" aria-pressed="false"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span>Sound <span id="mode">Off</span></button>
+  </footer>
+  <dialog id="details" aria-labelledby="heading">
+    <div class="panel">
+      <div class="panelbar"><span id="trail"></span><button id="close">Close <span>×</span></button></div>
+      <article></article>
+    </div>
+  </dialog>
+  <div id="boot"><div>Hello, <b>JoshMango</b><em>_</em></div></div>
+  <noscript>JavaScript is required for the 3D tour. <a href="https://github.com/JoshMango">Explore Josh's work on GitHub.</a></noscript>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

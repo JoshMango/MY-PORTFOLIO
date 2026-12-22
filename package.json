@@ -3,6 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "font": "node scripts/signature.mjs",
+    "check:offline": "node scripts/check-portfolio.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview"
@@ -15,8 +17,10 @@
   },
   "devDependencies": {
     "@types/three": "^0.188.0",
+    "opentype.js": "^1.3.4",
     "playwright": "^1.66.1",
     "typescript": "^5.9.3",
-    "vite": "^7.3.8"
+    "vite": "^7.3.8",
+    "vite-plugin-singlefile": "^2.3.4"
   }
 }

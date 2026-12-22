@@ -1,4 +1,3 @@
-import './style.css'
 import {makeWorld} from './world'
 import {sections,renderPage,num} from './content'
 import {scramble,assemble,toggleAudio,pulse} from './effects'
@@ -156,7 +155,15 @@ dialog.onclick=e=>{
 }
 $('#menuBtn').onclick=()=>openPanel(0)
 $('#close').onclick=closePanel
-$('#brand').onclick=()=>{closePanel();ready();select(0)}
+$('#brand').onclick=()=>{
+  closePanel()
+  ready()
+  select(0)
+  if(!reduced)for(const animation of $('.signature').getAnimations({subtree:true})){
+    animation.currentTime=0
+    animation.play()
+  }
+}
 $('#scroll').onclick=()=>select((index+1)%sections.length)
 cube.onclick=()=>{if(!expanded)navigate(index)}
 $('#audio').onclick=()=>{

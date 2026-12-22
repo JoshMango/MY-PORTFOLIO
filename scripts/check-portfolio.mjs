@@ -1,0 +1,44 @@
+import { chromium } from 'playwright'
+import { pathToFileURL } from 'node:url'
+import { copyFile, mkdir } from 'node:fs/promises'
+import assert from 'node:assert/strict'
+
+const live = process.argv[2]
+await mkdir('.work', {recursive:true})
+await copyFile('dist/index.html','.work/standalone.html')
+const browser = await chromium.launch({channel:'chrome',args:['--enable-unsafe-swiftshader']})
+try {
+  const targets = live ? [live] : ['index.html','.work/standalone.html'].map(f=>pathToFileURL(f).href)
+  for (const [i,url] of targets.entries()){
+    const page = await browser.newPage({offline:!live,viewport:{width:1440,height:900}})
+    const errors=[]
+    page.on('pageerror',e=>errors.push(e.message))
+    page.on('requestfailed',r=>errors.push(r.url().slice(0,120)))
+    page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,240))})
+    await page.goto(url,{waitUntil:'commit'})
+    await page.waitForSelector('body.ready',{timeout:15000})
+    await page.evaluate(()=>document.fonts.ready)
+    const state=await page.evaluate(()=>({
+      art:[...document.images].map(im=>im.naturalWidth),
+      canvas:document.querySelector('#world').width,
+      fonts:[...document.fonts].filter(f=>f.family.includes('Josh')).map(f=>f.status),
+      letterWidth:document.querySelector('.signature text').getComputedTextLength(),
+      sheet:document.styleSheets.length
+    }))
+    console.log(url,state,errors)
+    assert.ok(state.art.every(Boolean)&&state.sheet&&state.canvas>=1440)
+    assert.deepEqual(state.fonts,['loaded'])
+    assert.ok(Math.abs(state.letterWidth-674)<1)
+    const label=live?'live':'local'+i
+    await page.waitForTimeout(4700)
+    await page.screenshot({path:'.work/'+label+'-home.jpg',quality:93})
+    await page.mouse.wheel(0,360)
+    await page.waitForTimeout(1350)
+    await page.screenshot({path:'.work/'+label+'-cube.jpg',quality:90})
+    await page.click('#cube')
+    await page.waitForSelector('dialog[open]')
+    assert.equal(await page.textContent('#heading'),'Roles')
+    assert.deepEqual(errors,[])
+    await page.close()
+  }
+} finally {await browser.close()}
