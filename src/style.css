@@ -259,11 +259,6 @@ dialog {
 dialog::backdrop {background:#000}
 dialog[open].menu {animation:emerge .82s cubic-bezier(.2,.7,.22,1) both}
 #warp {position:fixed;inset:0;width:100%;height:100%;z-index:1000;touch-action:none;cursor:progress}
-.warping dialog[open] {animation:none}
-.warping #space {translate:var(--kick);scale:var(--punch)}
-.warping #gate {translate:var(--kick)}
-.warping :is(.orbit,#cosmos) {transform-origin:50% 36%;transform:var(--collapse)}
-.warping :is(.room-nav,#caption,.orbit-controls,.lens,header,footer,#rail) {opacity:var(--veil)}
 @keyframes emerge {from{opacity:0;transform:scale(.62)}to{opacity:1;transform:none}}
 #cosmos {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mask-image:linear-gradient(#0006,#000 19%,#000 58%,#0003 74%,#0004)}
 .lens {position:absolute;bottom:5%;right:var(--gutter);display:flex;align-items:center;z-index:55;background:#050306d9;border:1px solid #ff59603d;border-radius:26px}
@@ -298,11 +293,16 @@ dialog[open].menu {animation:emerge .82s cubic-bezier(.2,.7,.22,1) both}
 @keyframes arrive {from{scale:.12;opacity:0;translate:0 6vh}to{scale:1;opacity:1;translate:0 0}}
 .satellite .block {will-change:transform}
 .chip {
-  position:absolute;inset:0;transform-style:preserve-3d;pointer-events:none;
+  position:absolute;font-size:calc(var(--size)*var(--chip));width:1em;height:1em;
+  transform-style:preserve-3d;pointer-events:none;
   animation:chipped 4s ease-in-out alternate infinite;
 }
-@keyframes chipped {from{translate:0 -3%}to{translate:0 4%}}
-.chip i {position:absolute;inset:0;backface-visibility:hidden;border:3px solid #ff445aab}
+@keyframes chipped {from{translate:0 calc(var(--size)*-.03)}to{translate:0 calc(var(--size)*.04)}}
+.chip i {
+  --size:1em;font-size:inherit;position:absolute;inset:0;
+  backface-visibility:hidden;border:1px solid #ff445a77;
+}
+.chip .front::after {display:none}
 .satellite .chip .front {background:linear-gradient(120deg,#9e101d,#250309)}
 .satellite .face {border-color:#fc303bc9;box-shadow:inset 0 0 20px #ff001f3d,0 0 12px #ff11303d}
 .satellite .front {background:linear-gradient(145deg,#770511,#240309 54%,#100106 82%,#470309);gap:9%}

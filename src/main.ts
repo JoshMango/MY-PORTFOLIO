@@ -22,7 +22,7 @@ let launched=-3000,finishInterface:(()=>void)|undefined
 let dirty=true
 const world=makeWorld($('#world'))
 const spinner=makeGate(cube,reduced,refresh,()=>{if(index&&!expanded)navigate(index)})
-const showOrbit=makeOrbit(dialog,navigate,reduced)
+const showOrbit=makeOrbit(dialog,navigate,reduced,warp.view)
 let origin=0,departed=0,duration=0
 let routeFrom=0,pathStart=atRest,path=atRest
 const hashIndex=()=>sections.findIndex(s=>s.toLowerCase()===location.hash.slice(1))
@@ -170,7 +170,8 @@ function back(){
   }
 }
 function navigate(n:number){
-  if(warp.busy)return
+  if(warp.blocking)return
+  if(warp.busy)warp.finish()
   if(dialog.open&&!reduced){
     pulse()
     warp.play(n?'across':'exit',()=>{

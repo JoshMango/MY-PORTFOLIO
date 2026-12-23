@@ -1,4 +1,5 @@
 import {orrery} from './orrery'
+import type {OrbitView} from './warp'
 import { topics, sections, num } from './content'
 import { pulse } from './effects'
 
@@ -18,7 +19,7 @@ const icons:Record<string,string>={
   data:'M21 6a9 4 0 1 1-18 0a9 4 0 1 1 18 0M3 6V18a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0'
 }
 
-export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:boolean){
+export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:boolean,view:OrbitView){
   const ring=dialog.querySelector<HTMLElement>('#ring')!
   const caption=dialog.querySelector<HTMLElement>('#caption')!
   const heading=dialog.querySelector<HTMLElement>('#heading')!
@@ -81,7 +82,9 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
     zoom+=(desiredZoom-zoom)*ease
     if(!drag&&!points.size)phase-=dt*.061
     time+=dt
-    const {project,radius}=render(time,yaw,alt,zoom)
+    const {project,radius}=render(time,yaw,alt,zoom,view)
+    const c=Math.cos(view.angle)*view.scale,s=Math.sin(view.angle)*view.scale
+    heading.style.transform=`translate(-50%,-50%) translate3d(${view.x}px,${view.y}px,0) rotate(${view.angle}rad) scale(${view.scale})`
     const size=Math.min(1,radius/(innerHeight*.375))
     heading.style.fontSize=Math.min(innerHeight*.064,radius*.152*zoom)+'px'
     // Let the planets pass in front of the title when viewed edge on.
@@ -89,7 +92,8 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
     nodes.forEach((node,i)=>{
       const a=phase+i*step()
       const p=project(Math.sin(a),.018*Math.sin(time*1.3+i),Math.cos(a))
-      node.style.transform=`translate(-50%,-50%) translate3d(${p.x}px,${p.y}px,0) scale(${p.k*.67*Math.max(innerWidth<=720?1:.77,size)})`
+      const x2=view.x+c*p.x-s*p.y,y2=view.y+s*p.x+c*p.y
+      node.style.transform=`translate(-50%,-50%) translate3d(${x2}px,${y2}px,0) rotate(${view.angle}rad) scale(${view.scale*p.k*.67*Math.max(innerWidth<=720?1:.77,size)})`
       node.style.pointerEvents=p.y>innerHeight*.29||p.y<-innerHeight*.29?'none':'auto'
       node.style.zIndex=String(20+Math.round(p.depth*12))
       const spin=spins[i]
@@ -158,7 +162,7 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
         const x=side*[52,44,61,57,30][j],y=[-42,49,-57,31,-58][j]
         const z=[.22,-.1,.37,.28,-.13][j]
         const s=[.19,.23,.074,.11,.13][j]
-        return `<span class="chip" aria-hidden="true" style="transform:translate3d(${x}%,${y}%,calc(var(--size)*${z})) scale3d(${s},${s},${s});animation-delay:-${i+j*.43}s">
+        return `<span class="chip" aria-hidden="true" style="--chip:${s};left:${50+x}%;top:${50+y}%;transform:translate3d(-50%,-50%,calc(var(--size)*${z}));animation-delay:-${i+j*.43}s">
           <i class="top"></i><i class="bottom"></i><i class="side"></i><i class="side left"></i><i class="front"></i><i class="front back"></i></span>`
       }).join('')
       button.innerHTML=`<span class="float"><span class="block">${chips}

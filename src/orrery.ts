@@ -1,3 +1,4 @@
+import type {OrbitView} from './warp'
 const tau=2*Math.PI
 const corners=Array.from({length:8},(_,i)=>[i&1?1:-1,i&2?1:-1,i&4?1:-1])
 const faces=[[0,2,3,1],[4,5,7,6],[0,4,6,2],[1,3,7,5],[2,6,7,3],[0,1,5,4]]
@@ -18,7 +19,7 @@ export function orrery(canvas:HTMLCanvasElement){
     scale:.009+random()**3*.079,spin:random()-.5
   }))
   let width=0,height=0
-  return (time:number,yaw:number,alt:number,zoom:number)=>{
+  return (time:number,yaw:number,alt:number,zoom:number,view:OrbitView)=>{
     const w=innerWidth,h=innerHeight,phone=w<=720&&h>=w
     if(width!==w||height!==h){
       width=w;height=h
@@ -37,7 +38,9 @@ export function orrery(canvas:HTMLCanvasElement){
     }
     ctx.clearRect(0,0,w,h)
     ctx.save()
-    ctx.translate(w*.5,h*(phone?.35:.36))
+    ctx.translate(w*.5+view.x,h*(phone?.35:.36)+view.y)
+    ctx.rotate(view.angle)
+    ctx.scale(view.scale,view.scale)
     for(const star of stars){
       const p=project(star.x,star.y,star.z)
       if(p.k<0||p.k>6)continue
