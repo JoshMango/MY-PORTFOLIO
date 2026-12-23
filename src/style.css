@@ -53,8 +53,13 @@ button:focus-visible,a:focus-visible {outline:2px solid #ff4655;outline-offset:5
   animation:flare 4s ease infinite;
 }
 #light {transition:filter .6s}
-body[data-index="0"] #space::before {opacity:0;animation:none}
-body[data-index="0"] #light {filter:brightness(.32)}
+body[data-index="0"] #space::before {opacity:var(--flash,0);animation:none}
+body[data-index="0"] #light {filter:brightness(calc(.32 + var(--flash,0)*.76));transition:none}
+body[data-index="0"] #space::before {
+  background:
+    radial-gradient(ellipse 48% .6% at var(--cx) var(--cy),#fff,#ff8a6c 27%,#ff19185c 63%,transparent),
+    radial-gradient(circle 32vmin at var(--cx) var(--cy),#fff 1%,#fff2cc 6%,#ff7c52dc 17%,#ff18059c 40%,transparent);
+}
 @keyframes flare {0%,100%{opacity:.84}48%{opacity:1}49%{opacity:.72}51%{opacity:1}}
 .shade {
   background:radial-gradient(ellipse 72% 76% at 51% 48%,transparent 32%,#04010372 68%,#030103ed 100%),
@@ -137,13 +142,13 @@ h1 span:last-child {color:var(--red)}
 #portrait {filter:contrast(1.28) drop-shadow(0 0 10px #ff092b88)}
 #ascii {filter:contrast(1.22) saturate(1.25)}
 .art::before {
-  content:'';position:absolute;inset:0;
+  content:'';position:absolute;inset:0;opacity:var(--ink,0);
   background:radial-gradient(ellipse at 50% 47%,#030104eb 12%,#0d0106b3 41%,#fe00201b 56%,transparent 72%);
 }
 .signature {position:absolute;left:27%;bottom:12%;width:61%;filter:drop-shadow(0 2px 3px #000);transform:rotate(-3deg) scale(1.14,.91)}
 .signature text {font:1000px 'Josh Signature';font-kerning:none}
 .signature path {stroke-dasharray:1;stroke-dashoffset:1}
-.ready .signature path {animation:sign var(--duration) var(--start) cubic-bezier(.34,.12,.44,.99) forwards}
+.ready .signature path {animation:sign var(--duration) calc(.9s + var(--start)) cubic-bezier(.34,.12,.44,.99) forwards}
 @keyframes sign {to{stroke-dashoffset:0}}
 #boot {--glitch-in:1.75s;--glitch-out:5.32s;background:black;display:grid;place-items:center;overflow:hidden;font:600 clamp(22px,5.2vw,102px) var(--tech);letter-spacing:-.045em;transition:opacity .68s;pointer-events:auto;z-index:10}
 #echo {
@@ -193,18 +198,21 @@ h1 span:last-child {color:var(--red)}
   40% {opacity:1;transform:translateX(.12em);clip-path:inset(43% 0 47%)}
   75% {opacity:1;transform:translateX(-.07em);clip-path:inset(73% 0 11%)}
 }
-.ready #boot {opacity:0;pointer-events:none}
-.ready .intro>* {animation:rise .86s cubic-bezier(.16,1,.3,1) backwards}
-.ready .intro h1 {animation-delay:.07s}
-.ready .intro .role {animation-delay:.19s}
-@keyframes rise {from{opacity:0;transform:translateY(40px);clip-path:inset(0 0 90%)}to{clip-path:inset(-12%)}}
+.ready #boot {opacity:0;pointer-events:none;transition-duration:.32s}
 #gate {
   position:fixed;top:50%;left:50%;width:var(--size);height:var(--size);
   perspective:calc(var(--size)*4.6);
 }
-#cube {width:100%;height:100%;display:block;transform-style:preserve-3d;color:white}
-.solid {position:absolute;inset:0;transform-style:preserve-3d;transform:translateY(var(--bob,0)) rotateZ(var(--roll,0deg)) rotateX(-12deg) rotateY(-22deg)}
-#cube:is(:hover,:focus-visible) .solid {transform:rotateX(-4deg) rotateY(-8deg) scale(1.06);transition:transform .6s cubic-bezier(.17,.78,.18,1)}
+#cube {width:100%;height:100%;display:block;transform-style:preserve-3d;color:white;cursor:grab;touch-action:pinch-zoom;user-select:none}
+#cube.grabbing {cursor:grabbing}
+.solid {position:absolute;inset:0;transform-style:preserve-3d}
+.spin-hint {
+  position:absolute;top:139%;width:100%;left:0;text-align:center;pointer-events:none;
+  font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.16em;text-shadow:0 1px 6px #000;
+  transition:opacity .2s
+}
+.spin-hint span {color:#ff5664;font-size:17px;vertical-align:-1px}
+.grabbing+.spin-hint,.leaving .spin-hint,.inside .spin-hint {opacity:0}
 .leaving {pointer-events:none}
 .face {position:absolute;inset:0;border:1px solid #ff3840;box-shadow:inset 0 0 28px #ff000077,0 0 12px #ff00174d;backface-visibility:hidden}
 .front {
@@ -216,7 +224,11 @@ h1 span:last-child {color:var(--red)}
 .top {transform:rotateX(90deg) translateZ(calc(var(--size)*.5));background:linear-gradient(175deg,#ff443f,#b10712 60%,#5b0006)}
 .side {transform:rotateY(90deg) translateZ(calc(var(--size)*.5));background:linear-gradient(80deg,#170004,#560008 80%,#fc1822)}
 .front small,.enter {font:500 clamp(11px,calc(var(--size)*.043),21px) var(--mono);letter-spacing:.15em;text-transform:uppercase}
-#section {font-size:calc(var(--size)*.208)}
+#cube strong {font-size:calc(var(--size)*.208)}
+.front.back {transform:rotateY(180deg) translateZ(calc(var(--size)*.5))}
+.bottom {transform:rotateX(-90deg) translateZ(calc(var(--size)*.5));background:linear-gradient(#40000b,#0a0105)}
+.side.left {transform:rotateY(-90deg) translateZ(calc(var(--size)*.5));background:linear-gradient(105deg,#fc1822,#560008 20%,#170004)}
+#cube .side::after {content:'';position:absolute;inset:0;background:url('./assets/jm.svg') center/43% auto no-repeat;opacity:.27;mix-blend-mode:luminosity}
 .enter span,.link span {color:var(--red)}
 header,footer,#rail {transition:opacity .25s}
 .inside :is(header,footer,#rail,#home) {visibility:hidden;pointer-events:none}

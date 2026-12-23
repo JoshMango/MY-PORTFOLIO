@@ -3,19 +3,23 @@ import {sections,num} from './content'
 import {makeOrbit} from './orbit'
 import {scramble,toggleAudio,pulse} from './effects'
 import {assemble} from './portrait'
+import {launchInterface,shotAt} from './arrival'
+import {makeGate} from './gate'
 
 const $=<E extends HTMLElement=HTMLElement>(selector:string)=>document.querySelector<E>(selector)!
 const dialog=$<HTMLDialogElement>('#details')
-const rail=$('#rail'),gate=$('#gate'),home=$('#home'),cube=$('#cube'),light=$('#light')
+const rail=$('#rail'),gate=$('#gate'),home=$('#home'),cube=$('#cube'),space=$('#space')
 const portrait=$<HTMLImageElement>('#portrait')
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const end=sections.length-1
 let index=0,travel=0,opening=0,expanded=false
 let px=0,py=0,mx=0,my=0,last=0
 let timer=0,booting=true
-let drawInk:((now:number)=>void)|undefined
+let drawInk:ReturnType<typeof assemble>|undefined
+let launched=-3000,finishInterface:(()=>void)|undefined
 let dirty=true
 const world=makeWorld($('#world'))
+const spinner=makeGate(cube,reduced,refresh,()=>{if(index&&!expanded)navigate(index)})
 const showOrbit=makeOrbit(dialog,navigate,reduced)
 let origin=0,departed=0,duration=0
 const hashIndex=()=>sections.findIndex(s=>s.toLowerCase()===location.hash.slice(1))
@@ -32,28 +36,26 @@ const draw= (now:number)=>{
   mx+=(px-mx)*ease;my+=(py-my)*ease
   const t=reduced?0:now/1000
   const fly=Math.min(1,travel*1.3)
-  const mobile=matchMedia('(max-width:720px) and (orientation:portrait)').matches
-  const center=(mobile?55:65.7)*(1-fly)+50*fly
-  light.style.setProperty('--cx',center+'%')
-  light.style.setProperty('--cy',((mobile?35:49)*(1-fly)+(50-opening*14)*fly)+'%')
-  $('#space').style.setProperty('--cx',light.style.getPropertyValue('--cx'))
-  $('#space').style.setProperty('--cy',light.style.getPropertyValue('--cy'))
-  $('#space').style.setProperty('--cover',String(1-fly))
+  const shot=shotAt(Math.max(0,(now-launched)*.001),fly,opening)
+  space.style.setProperty('--cx',shot.cx*100+'%')
+  space.style.setProperty('--cy',shot.cy*100+'%')
+  space.style.setProperty('--flash',String(shot.flash))
+  space.style.setProperty('--cover',String((1-fly)*Math.min(1,shot.time*.6)))
   home.style.opacity=String(Math.max(0,1-travel*2.25))
   home.style.transform=`scale(${1+fly*.65})`
-  home.style.setProperty('--dx',mx*11+'px')
-  home.style.setProperty('--dy',-my*8+'px')
-  if(!expanded&&travel<.45)drawInk?.(now)
+  home.style.setProperty('--dx',mx*11+shot.x+'px')
+  home.style.setProperty('--dy',-my*8+shot.y+'px')
+  home.style.setProperty('--ink',String(Math.max(0,Math.min(1,shot.time-1))))
+  if(!expanded&&travel<.45)drawInk?.(shot)
   const diff=travel-index
   if(index>0){
     const approach=Math.max(0,1-Math.abs(diff)*3.6)
     gate.style.opacity=String(approach*Math.max(0,1-opening**3*1.7))
     gate.style.pointerEvents=approach>.5?'auto':'none'
-    gate.style.setProperty('--bob',Math.sin(t*1.1)*9+'px')
-    gate.style.setProperty('--roll',Math.sin(t*.65)*2+'deg')
+    spinner.draw(t,dt,mx,my)
     gate.style.transform=`translate(-50%,-50%) scale(${(.08+.92*approach)*(1+opening**2*6)}) rotate(${(1-approach)*-38+opening*16}deg)`
   }
-  world(t,travel,opening,mx,my)
+  world(t,travel,opening,mx,my,shot)
 }
 function tick(now:number){
   if(!booting||dirty)draw(now)
@@ -78,13 +80,23 @@ function ready(){
     const reveal=()=>{drawInk=assemble($('#ascii'),portrait)}
     if(portrait.complete&&portrait.naturalWidth)reveal()
     else portrait.addEventListener('load',reveal,{once:true})
+    launched=performance.now()
+    finishInterface=launchInterface()
+    refresh()
   }
   setTimeout(()=>$('#boot')?.remove(),720)
+}
+function skipLaunch(){
+  if(!finishInterface)return
+  finishInterface()
+  finishInterface=undefined
+  launched=Math.min(launched,performance.now()-3000)
 }
 function select(n:number){
   if(n<0||n>end)return
   if(booting&&n)ready()
   if(n!==index){
+    skipLaunch()
     origin=travel
     departed=performance.now()
     duration=reduced?0:Math.abs(n-index)===1?1720:1100
@@ -101,14 +113,15 @@ function select(n:number){
       ],{duration:490,easing:'cubic-bezier(.3,0,.2,1)'})
       flight.onfinish=()=>old.remove()
     }
+    spinner.reset()
   }
   index=n
   document.body.dataset.index=String(n)
   home.inert=!!n
   gate.hidden=!n
   if(n){
-    $('#counter').textContent=num(n)+' / '+num(end)
-    $('#section').textContent=sections[n]
+    $('#counter').textContent=$('#cube .back small').textContent=num(n)+' / '+num(end)
+    $('#section').textContent=$('#cube .back strong').textContent=sections[n]
     cube.setAttribute('aria-label','Enter '+sections[n])
   }
   $('#cue').textContent=n===end?'Back to start':n?'Scroll to continue':'Scroll to explore'
@@ -121,6 +134,7 @@ function select(n:number){
 }
 function enter(n:number){
   ready()
+  skipLaunch()
   window.clearTimeout(timer)
   if(n)select(n)
   expanded=true
@@ -162,12 +176,11 @@ $('#brand').onclick=()=>{
   ready()
   select(0)
   if(!reduced)for(const animation of $('.signature').getAnimations({subtree:true})){
-    animation.currentTime=0
+    animation.currentTime=900 // Skip the extra delay reserved for the initial flight.
     animation.play()
   }
 }
 $('#scroll').onclick=()=>select((index+1)%sections.length)
-cube.onclick=()=>{if(!expanded)navigate(index)}
 $('#audio').onclick=()=>{
   const on=toggleAudio()
   $('#audio').setAttribute('aria-pressed',String(on))
@@ -193,23 +206,16 @@ addEventListener('wheel',e=>{
   select(index+Math.sign(total))
   total=0;lastStep=now
 },{passive:true})
-let startY:number|undefined,startX=0
+let startY:number|undefined
 addEventListener('touchstart',e=>{
-  startY=expanded||booting||e.touches.length!==1?undefined:e.touches[0].clientY
-  startX=e.touches[0].clientX
+  startY=expanded||booting||e.touches.length!==1||cube.contains(e.target as Node)?undefined:e.touches[0].clientY
 },{passive:true})
 addEventListener('touchend',e=>{
   if(expanded||startY===undefined)return
   const dy=startY-e.changedTouches[0].clientY
-  const dx=startX-e.changedTouches[0].clientX
   if(Math.abs(dy)>38)select(index+Math.sign(dy))
-  // Some touch browsers suppress the synthetic click just after a swipe.
-  else if(index&&Math.hypot(dx,dy)<14&&cube.contains(e.target as Node)){
-    if(e.cancelable)e.preventDefault()
-    navigate(index)
-  }
   startY=undefined
-},{passive:false})
+},{passive:true})
 addEventListener('keydown',e=>{
   if(expanded){
     if(e.key==='Escape'){e.preventDefault();leave()}
@@ -239,7 +245,7 @@ else{
   const roles=['Full-stack Developer','Android Developer','Python Developer']
   let i=0
   setInterval(()=>{
-    if(index||expanded||document.hidden)return
+    if(booting||performance.now()-launched<3000||index||expanded||document.hidden)return
     scramble($('#roleText'),roles[++i%roles.length],420)
   },4500)
 }

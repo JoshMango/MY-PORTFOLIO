@@ -1,0 +1,54 @@
+const clamp=(x:number)=>Math.min(1,Math.max(0,x))
+function smooth(x:number){
+  const p=clamp(x)
+  return p*p*(3-2*p)
+}
+
+// Normalized screen coordinates are shared by the lens flare, WebGL projection
+// and portrait canvas. Keep the first impact centered, then reframe the shot.
+export function shotAt(time:number,fly:number,opening:number){
+  const phone=innerWidth<=720&&innerWidth<=innerHeight
+  const pan=smooth((time-.82)/1.85)*(1-fly)
+  const kick=(start:number)=>time<start?0:Math.exp(-7*(time-start))
+  const impact=time<3?(kick(.31)+.52*kick(.94)+.35*kick(1.47))*(1-smooth(time-2)):0
+  const shake=impact*Math.min(innerHeight,innerWidth,950)*.015
+  const x=shake*(Math.sin(time*79)+.38*Math.sin(time*137))
+  const y=shake*(Math.sin(time*96)+.31*Math.cos(time*169))
+  const cx=.5+(phone?.05:.157)*pan+x/innerWidth
+  const cy=.5-(phone?.15:.01)*pan-opening*.14*fly+y/innerHeight
+  const flash=smooth((time-.04)/.27)*(1-smooth((time-.31)/1.32))
+  return {time,cx,cy,x,y,flash,roll:impact*.022*Math.sin(time*62),
+    fov:53+17*(1-smooth((time-.24)/1.4))-impact*5}
+}
+export type Shot=ReturnType<typeof shotAt>
+
+export function launchInterface(){
+  const animations:Animation[]=[]
+  // Keep the hit targets in their normal layout once the flight finishes.
+  const groups:[string,number,number][]=[
+    ['h1 span',930,1250],
+    ['#brand,nav,#scroll,#audio',1480,900],['#rail button',1660,780]
+  ]
+  // Reveal the small type along its baseline so it never crosses the name.
+  document.querySelectorAll('.eyebrow,.role').forEach((el,i)=>{
+    animations.push(el.animate([
+      {opacity:0,transform:'translateX(32px)',clipPath:'inset(0 100% 0 0)'},
+      {opacity:1,transform:'none',clipPath:'inset(0 -5% 0 -5%)'}
+    ],{duration:790,delay:1450+i*180,easing:'cubic-bezier(.2,.7,.25,1)',fill:'backwards'}))
+  })
+  for(const [selector,start,duration] of groups){
+    document.querySelectorAll<HTMLElement>(selector).forEach((el,i)=>{
+      const rect=el.getBoundingClientRect()
+      const delay=start+i*(selector==='h1 span'?150:65)
+      const shot=shotAt(delay/1000,0,0)
+      const dx=innerWidth*shot.cx-rect.left-rect.width/2
+      const dy=innerHeight*shot.cy-rect.top-rect.height/2
+      animations.push(el.animate([
+        {opacity:0,transform:`translate(${dx}px,${dy}px) perspective(900px) rotateY(${dx>0?54:-54}deg) scale(.025)`},
+        {opacity:1,offset:.66,transform:`translate(${dx*.06}px,${dy*.06}px) perspective(900px) rotateY(${dx>0?9:-9}deg) scale(.88)`},
+        {opacity:1,transform:'none'}
+      ],{delay,duration,easing:'cubic-bezier(.18,.62,.22,1)',fill:'backwards'}))
+    })
+  }
+  return ()=>animations.forEach(animation=>animation.cancel())
+}

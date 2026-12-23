@@ -1,4 +1,5 @@
 import posesUrl from './assets/poses.webp'
+import type {Shot} from './arrival'
 
 const symbols='0123/\\+<>%&@#$*'
 const size=1000
@@ -16,7 +17,7 @@ function surface(w:number,h=w) {
   return canvas.getContext('2d')!
 }
 
-// Cache glyphs once. Blitting small glyphs keeps the vortex affordable on phones.
+// Cache glyphs once so the assembly and idle glitches can reuse them.
 function glyphs(ctx:Pen){
   const atlas=surface(16*symbols.length,16*palette.length)
   atlas.font='bold 15px monospace'
@@ -75,6 +76,59 @@ function tear(ctx:Pen,frame:Frame,t:number,strength:number){
   }
 }
 
+// Start in screen space so particles can leave the flare even when the
+// portrait is off-center. Land on sampled pixels in the portrait's own space.
+function scatterField(canvas:HTMLCanvasElement,frame:Frame){
+  const field=surface(innerWidth,innerHeight)
+  field.canvas.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
+  canvas.parentElement!.after(field.canvas)
+  const print=glyphs(field)
+  const paths=frame.dots.map(dot=>{
+    const k=dot.seed*2201
+    const group=Math.floor(noise(k)*37)
+    const power=.14+noise(k+1)**2*.65
+    return {
+      dot,birth:.2+noise(k+2)*1.01,
+      land:1.64+noise(k+3)*1.24,
+      dx:(noise(group+72)-.5+(noise(k+4)-.5)*.55)*power,
+      dy:(noise(group+23)-.5+(noise(k+5)-.5)*.47)*power,
+      depth:noise(k+6)**3
+    }
+  })
+  return (shot:Shot)=>{
+    const t=shot.time
+    if(t>=3){field.canvas.remove();return}
+    const w=innerWidth,h=innerHeight
+    if(field.canvas.width!==w||field.canvas.height!==h){
+      field.canvas.width=w;field.canvas.height=h
+    }
+    field.clearRect(0,0,w,h)
+    const rect=canvas.getBoundingClientRect()
+    const scale=rect.width/size
+    const ox=w*shot.cx,oy=h*shot.cy
+    const tick=Math.floor(t*19)
+    const bands=Array.from({length:51},(_,i)=>noise(i+tick*67))
+    const fade=clamp((3-t)*2)
+    for(const {dot,birth,land,dx,dy,depth} of paths){
+      if(t<=birth)continue
+      const p=clamp((t-birth)/(land-birth))
+      const spread=6.75*p*(1-p)**2
+      const settle=p*p*(3-2*p)
+      const band=bands[Math.floor(dot.y/20)]
+      const tear=band>.87?(band-.935)*rect.width*1.9*spread:0
+      const x=ox+(rect.left+dot.x*scale-ox)*settle+dx*w*spread+tear
+      const y=oy+(rect.top+dot.y*scale-oy)*settle+dy*h*spread
+      const s=Math.max(6,scale*10)+spread*(4+depth*14)
+      field.globalAlpha=fade*clamp(p*10)*(.79-.34*spread)
+      print(x,y,dot.color,dot.seed*127+tick,s)
+      if(depth>.8&&p<.25){
+        field.globalAlpha*=.4
+        print(x-dx*w*.056,y-dy*h*.056,dot.color,dot.seed*127+tick,s*.8)
+      }
+    }
+  }
+}
+
 export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
   const ctx=canvas.getContext('2d')!
   const glyph=glyphs(ctx)
@@ -91,7 +145,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     }
     loadCell()
   }).catch(()=>{})
-  const start=performance.now()
+  let scatter:ReturnType<typeof scatterField>|undefined=scatterField(canvas,frames[0])
   let last=-1,active=0
   const sparks:Spark[]=[]
   const order=[0,1,2,3,4,2,0,3,1,4]
@@ -100,27 +154,6 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
   grad.addColorStop(0,'black');grad.addColorStop(.5,'#000c');grad.addColorStop(1,'#0000')
   stamp.fillStyle=grad
   stamp.fillRect(0,0,128,128)
-
-  function vortex(t:number){
-    const p=clamp(t/3),frame=frames[0]
-    const disruption=Math.pow(Math.max(0,Math.sin(18*t)),8)*Math.sin(Math.PI*p)
-    ctx.globalAlpha=clamp((p-.49)/.51)
-    ctx.drawImage(frame.image,0,0,size,size)
-    if(disruption>.4&&p>.53)tear(ctx,frame,t,disruption*.7)
-    ctx.globalAlpha=clamp(p*5)*clamp((1-p)*4)
-    const tick=Math.floor(t*15)
-    for(const dot of frame.dots){
-      const d=clamp((p-.24*dot.seed)/(.7+.06*dot.seed))
-      const flight=(1-d)**2
-      const angle=flight*(4.5+dot.seed*2.7)
-      const radius=.12+.88*(1-flight)+.26*Math.sin(Math.PI*d)
-      const dx=dot.x-500,dy=dot.y-405
-      const sx=(dx*Math.cos(angle)-dy*Math.sin(angle))*radius
-      const sy=(dy*Math.cos(angle)+dx*Math.sin(angle))*radius
-      const shift=disruption*(noise(tick+Math.floor(sy/22))-.5)*240
-      glyph(500+sx+shift,405+sy,dot.color,dot.seed*127+tick,10+flight*6)
-    }
-  }
 
   function dissolve(frame:Frame,t:number,dt:number,burst:number){
     const zones=[]
@@ -171,9 +204,9 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     }
   }
 
-  return (now:number)=>{
-    const elapsed=Math.max(0,(now-start)/1000)
-    if(elapsed-last<1/30)return
+  return (shot:Shot)=>{
+    const elapsed=shot.time
+    if(elapsed>=3&&elapsed-last<1/30&&!scatter)return
     const dt=Math.min(.07,elapsed-last)
     const resolution=Math.min(1152,Math.ceil(canvas.clientWidth*devicePixelRatio))
     if(last<0||canvas.width!==resolution){
@@ -185,7 +218,16 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     ctx.globalCompositeOperation='source-over'
     ctx.globalAlpha=1
     ctx.clearRect(0,0,size,size)
-    if(elapsed<3){vortex(elapsed);return}
+    scatter?.(shot)
+    if(elapsed<3){
+      const strength=clamp((elapsed-1.5)/1.5)
+      ctx.globalAlpha=strength*.84
+      ctx.drawImage(frames[0].image,0,0,size,size)
+      const disruption=Math.max(0,Math.sin(18*elapsed))**8
+      if(disruption>.4&&strength>.1)tear(ctx,frames[0],elapsed,disruption*.6)
+      return
+    }
+    scatter=undefined
     canvas.classList.add('ink')
     const t=elapsed-3,cycle=4.1
     const phase=t%cycle
