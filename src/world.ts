@@ -1,6 +1,7 @@
 import * as T from 'three'
 import type {Shot} from './arrival'
 import {makeIsland} from './island'
+import {makeWall} from './wall'
 
 // The lens passes these two blocks at different points along each bend.
 const crossings=[{at:.33,size:1.18,x:.16,y:-.13},{at:.68,size:1.48,x:-.25,y:.12}]
@@ -63,6 +64,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
   const renderer = new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
   const scene = new T.Scene()
   const island=makeIsland(scene)
+  const wall=makeWall(scene)
   const camera = new T.PerspectiveCamera(53,1,.1,80)
   const uniforms={time:{value:0},flying:{value:0}}
   const material = new T.ShaderMaterial({uniforms,vertexShader,fragmentShader})
@@ -160,8 +162,11 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     const {path}=shot
     const {east,altitude}=path
     island(t,east)
-    const tunnel=1-T.MathUtils.smoothstep(east,.12,.66)
-    blocks.visible=particles.visible=tunnel>0
+    const end=T.MathUtils.smoothstep(path.leg===5?path.progress:travel-4,.01,.55)
+    wall(t,end,shot.hit)
+    const tunnel=(1-T.MathUtils.smoothstep(east,.12,.66))*(1-end)
+    blocks.visible=tunnel>0
+    particles.visible=east<.66
     const inFlight=path.speed**2
     uniforms.time.value=t;uniforms.flying.value=fly+shot.flash
     particles.material.uniforms.dist.value=dist
@@ -252,6 +257,25 @@ function canvasTunnel(canvas:HTMLCanvasElement){
     const {path}=shot
     const cx=w*(shot.cx-path.east*1.6)+h*path.x/30,cy=h*shot.cy-h*path.y/30
     const dist=travel*24+opening*12+t*1.1
+    const end=T.MathUtils.smoothstep(path.leg===5?path.progress:travel-4,.01,.55)
+    if(end>0){
+      const cell=Math.min(h*.066,w*.086)*(.52+end*.48)
+      ctx.save()
+      ctx.translate(cx-mx*13,cy+my*13)
+      ctx.rotate(shot.roll)
+      ctx.globalAlpha=end
+      const cols=Math.ceil(w/cell),rows=Math.ceil(h/cell)
+      for(let x=-cols;x<=cols;x++)for(let y=-rows;y<=rows;y++){
+        const d=Math.hypot(x,y),v=Math.sin(x*18+y*61)
+        if(d<3.25+v*.42)continue
+        ctx.fillStyle=`rgb(${31+v*13+130*Math.exp((3-d)*.62)},4,12)`
+        ctx.fillRect((x-.5)*cell,(y-.5)*cell,cell+.5,cell+.5)
+        ctx.strokeStyle='#c121304d'
+        ctx.strokeRect((x-.5)*cell,(y-.5)*cell,cell,cell)
+      }
+      ctx.restore()
+      if(end===1)return
+    }
     const sorted=blocks.map(b=>({...b,z:((b.d-dist+Math.sin(b.a+t*.6)*1.45)%30+30)%30})).sort((a,b)=>b.z-a.z)
     if(path.speed)for(const b of crossings){
       sorted.push({a:Math.atan2(-b.y,b.x),r:Math.hypot(b.x,b.y),d:0,
@@ -264,6 +288,7 @@ function canvasTunnel(canvas:HTMLCanvasElement){
       const k=h*f/(b.z+(1-f)*24)*(1-shot.sway.fov*.02-path.speed*.14),s=b.size*k*f*Math.min(1,30-b.z)
       const phase=b.a+t*(.63+b.size*.24)
       ctx.save()
+      ctx.globalAlpha=1-end
       ctx.translate(cx-(mx+shot.sway.x+path.x)*k,cy+(my+shot.sway.y+path.y)*k)
       ctx.rotate(b.a+shot.roll+Math.cos(phase)*.046)
       ctx.translate((b.r+Math.sin(phase)*.35)*k,0)

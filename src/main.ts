@@ -1,3 +1,4 @@
+import {makeWarp} from './warp'
 import {makeWorld} from './world'
 import {sections,num} from './content'
 import {makeOrbit} from './orbit'
@@ -14,7 +15,8 @@ const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 const end=sections.length-1
 let index=0,travel=0,opening=0,expanded=false
 let px=0,py=0,mx=0,my=0,last=0
-let timer=0,booting=true
+let booting=true
+const warp=makeWarp(dialog)
 let drawInk:ReturnType<typeof assemble>|undefined
 let launched=-3000,finishInterface:(()=>void)|undefined
 let dirty=true
@@ -34,7 +36,7 @@ const draw= (now:number)=>{
   const phase=duration?Math.min(1,Math.max(0,(now-departed)/duration)):1
   const progress=phase*phase*(3-2*phase)
   travel=origin+(index-origin)*progress
-  opening+=(Number(expanded)-opening)*ease
+  opening=warp.busy?warp.opening:Number(expanded)
   mx+=(px-mx)*ease;my+=(py-my)*ease
   const t=reduced?0:now/1000
   const fly=Math.min(1,travel*1.3)
@@ -134,30 +136,55 @@ function select(n:number){
   })
   refresh()
 }
+function reveal(n:number){
+  dialog.classList.toggle('menu',!n)
+  showOrbit(n)
+  if(!dialog.open)dialog.showModal()
+  $('#close').focus({preventScroll:true})
+}
 function enter(n:number){
   ready()
   skipLaunch()
-  window.clearTimeout(timer)
   if(n)select(n)
   expanded=true
   document.body.classList.add('inside')
   pulse()
   refresh()
-  timer=window.setTimeout(()=>{
-    showOrbit(n)
-    if(!dialog.open)dialog.showModal()
-    $('#close').focus({preventScroll:true})
-  },reduced||!n?0:440)
+  if(reduced||!n)reveal(n)
+  else warp.play('enter',()=>reveal(n))
 }
 function leave(){
-  window.clearTimeout(timer)
   expanded=false
   document.body.classList.remove('inside')
   dialog.close()
   refresh()
   if(location.hash)history.replaceState(null,'',location.pathname+location.search)
 }
+function back(){
+  if(!expanded)return
+  if(warp.busy)warp.finish()
+  if(!dialog.open||reduced||dialog.classList.contains('menu'))leave()
+  else{
+    pulse()
+    warp.play('exit',leave)
+  }
+}
 function navigate(n:number){
+  if(warp.busy)return
+  if(dialog.open&&!reduced){
+    pulse()
+    warp.play(n?'across':'exit',()=>{
+      if(n){
+        select(n)
+        history.replaceState(null,'','#'+sections[n].toLowerCase())
+        reveal(n)
+      }else{
+        leave()
+        select(0)
+      }
+    })
+    return
+  }
   leave()
   select(n)
   if(n){
@@ -166,13 +193,14 @@ function navigate(n:number){
   }
 }
 addEventListener('popstate',()=>{
+  if(warp.busy)warp.finish()
   const n=hashIndex()
   if(n>0)enter(n)
-  else leave()
+  else back()
 })
-dialog.addEventListener('cancel',e=>{e.preventDefault();leave()})
+dialog.addEventListener('cancel',e=>{e.preventDefault();back()})
 $('#menuBtn').onclick=()=>enter(0)
-$('#close').onclick=leave
+$('#close').onclick=back
 $('#brand').onclick=()=>{
   leave()
   ready()
@@ -197,7 +225,7 @@ sections.forEach((s,i)=>{
 })
 let lastWheel=-900,lastStep=-900,total=0
 addEventListener('wheel',e=>{
-  if(expanded||booting||e.ctrlKey)return
+  if(expanded||warp.busy||booting||e.ctrlKey)return
   const now=performance.now()
   if(now-lastWheel>150)total=0
   const burst=now-lastWheel<105
@@ -210,7 +238,7 @@ addEventListener('wheel',e=>{
 },{passive:true})
 let startY:number|undefined
 addEventListener('touchstart',e=>{
-  startY=expanded||booting||e.touches.length!==1||cube.contains(e.target as Node)?undefined:e.touches[0].clientY
+  startY=expanded||warp.busy||booting||e.touches.length!==1||cube.contains(e.target as Node)?undefined:e.touches[0].clientY
 },{passive:true})
 addEventListener('touchend',e=>{
   if(expanded||startY===undefined)return
@@ -219,8 +247,8 @@ addEventListener('touchend',e=>{
   startY=undefined
 },{passive:true})
 addEventListener('keydown',e=>{
-  if(expanded){
-    if(e.key==='Escape'){e.preventDefault();leave()}
+  if(expanded||warp.busy){
+    if(e.key==='Escape'){e.preventDefault();back()}
     return
   }
   if(e.metaKey||e.ctrlKey||e.altKey)return

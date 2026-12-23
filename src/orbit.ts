@@ -28,6 +28,9 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
   const tau=2*Math.PI
   let chapter=0,selected=-1,phase=0,time=0,last=0,frame=0
   let yaw=0,alt=0,target=0,zoom=1,desiredZoom=1
+  let yawSpeed=0,tiltSpeed=0,sampleTime=0
+  const clampTilt=(a:number)=>Math.max(-1.53,Math.min(1.53,a))
+  function brake(){yawSpeed=tiltSpeed=0}
   let nodes:HTMLButtonElement[]=[]
   let spins:{block:HTMLElement;x:number;y:number;vx:number;vy:number}[]=[]
   let drag:{x:number;y:number;id:number;i:number}|null=null
@@ -65,6 +68,15 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
 
   function draw(dt=0){
     const ease=reduced?1:1-Math.exp(-dt*9)
+    if(!points.size&&!reduced){
+      // Integrate exponential drag over the frame even on slow screens.
+      const decay=Math.exp(-dt*4.6),step=(1-decay)/4.6
+      yaw+=yawSpeed*step
+      target+=yawSpeed*step
+      alt=clampTilt(alt+tiltSpeed*step)
+      yawSpeed*=decay
+      tiltSpeed*=decay
+    }
     yaw+=(target-yaw)*ease
     zoom+=(desiredZoom-zoom)*ease
     if(!drag&&!points.size)phase-=dt*.061
@@ -77,7 +89,7 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
     nodes.forEach((node,i)=>{
       const a=phase+i*step()
       const p=project(Math.sin(a),.018*Math.sin(time*1.3+i),Math.cos(a))
-      node.style.transform=`translate(-50%,-50%) translate3d(${p.x}px,${p.y}px,0) scale(${p.k*.86*Math.max(innerWidth<=720?.94:.7,size)})`
+      node.style.transform=`translate(-50%,-50%) translate3d(${p.x}px,${p.y}px,0) scale(${p.k*.67*Math.max(innerWidth<=720?1:.77,size)})`
       node.style.pointerEvents=p.y>innerHeight*.29||p.y<-innerHeight*.29?'none':'auto'
       node.style.zIndex=String(20+Math.round(p.depth*12))
       const spin=spins[i]
@@ -108,6 +120,7 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
     refresh()
   }
   function focusCube(i:number) {
+    brake()
     i=(i+nodes.length)%nodes.length
     const offset=i*step()+phase
     target=-offset+Math.round((yaw+offset)/tau)*tau
@@ -118,6 +131,7 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
   function move(dir:number){focusCube(selected+dir)}
   function show(n:number){
     cancelAnimationFrame(frame)
+    brake()
     chapter=n
     drag=null
     points.clear()
@@ -139,7 +153,15 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
       button.style.setProperty('--delay',i*65+'ms')
       const face=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${icons[icon]}"/></svg>
         <strong>${label??name}</strong>`
-      button.innerHTML=`<span class="float"><span class="block">
+      const chips=Array.from({length:5},(_,j)=>{
+        const side=(i+j)%2?1:-1
+        const x=side*[52,44,61,57,30][j],y=[-42,49,-57,31,-58][j]
+        const z=[.22,-.1,.37,.28,-.13][j]
+        const s=[.19,.23,.074,.11,.13][j]
+        return `<span class="chip" aria-hidden="true" style="transform:translate3d(${x}%,${y}%,calc(var(--size)*${z})) scale3d(${s},${s},${s});animation-delay:-${i+j*.43}s">
+          <i class="top"></i><i class="bottom"></i><i class="side"></i><i class="side left"></i><i class="front"></i><i class="front back"></i></span>`
+      }).join('')
+      button.innerHTML=`<span class="float"><span class="block">${chips}
         <span class="face top"></span><span class="face bottom"></span>
         <span class="face side"></span><span class="face side left"></span>
         <span class="face front">${face}</span><span class="face front back">${face}</span>
@@ -164,7 +186,9 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
   }
 
   dialog.onpointerdown=e=>{
-    if(e.button!==0||(e.target as Element).closest('#caption,.orbit-controls,.room-nav,.lens'))return
+    if(e.button!==0||(e.target as Element).closest('#warp,#caption,.orbit-controls,.room-nav,.lens'))return
+    brake()
+    sampleTime=e.timeStamp
     points.set(e.pointerId,{x:e.clientX,y:e.clientY})
     if(points.size>1){
       pinch=gap()
@@ -202,14 +226,21 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
       spin.vx=Math.min(920,Math.max(-920,-dy*33))
       spin.vy=Math.min(920,Math.max(-920,dx*40))
     }else{
-      yaw+=dx/Math.min(innerWidth,1100)*tau
+      const seconds=Math.max(.008,(e.timeStamp-sampleTime)*.001)
+      const blend=1-Math.exp(-seconds*35)
+      const turn=dx/Math.min(innerWidth,1100)*tau,tilt=dy/innerHeight*3.8
+      yawSpeed+=(Math.max(-4,Math.min(4,turn/seconds))-yawSpeed)*blend
+      tiltSpeed+=(Math.max(-2.8,Math.min(2.8,tilt/seconds))-tiltSpeed)*blend
+      sampleTime=e.timeStamp
+      yaw+=turn
       target=yaw
-      alt=Math.max(-1.53,Math.min(1.53,alt+dy/innerHeight*3.8))
+      alt=clampTilt(alt+tilt)
     }
     refresh()
   }
   dialog.onpointerup=dialog.onpointercancel=e=>{
     points.delete(e.pointerId)
+    if(e.type==='pointercancel'||e.timeStamp-sampleTime>95)brake()
     if(!points.size){
       drag=null
       dialog.classList.remove('dragging')
@@ -223,6 +254,7 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
   dialog.querySelector<HTMLButtonElement>('#zoomIn')!.onclick=()=>magnify(desiredZoom*1.2)
   dialog.querySelector<HTMLButtonElement>('#zoomOut')!.onclick=()=>magnify(desiredZoom/1.2)
   reset.onclick=()=>{
+    brake()
     phase=target=yaw=0
     alt=elevation()
     for(const spin of spins)spin.x=spin.y=spin.vx=spin.vy=0

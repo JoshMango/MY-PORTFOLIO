@@ -35,6 +35,13 @@ function project(gate:HTMLElement,n:number,distance:number,t:number,opening:numb
   gate.style.setProperty('--label',String(clamp((scale-.28)*3)))
   gate.style.setProperty('--detail',String(clamp((scale-.46)*3)))
   gate.style.setProperty('--hint',String(clamp((scale-.88)*9)))
+  if(n===5){
+    // The arm has its own depth and timing. Keep it in the frame while
+    // the cube is still travelling out from the breach.
+    gate.style.transform=`translate(-50%,-50%) scale(${1+opening**2*6}) rotate(${opening*16}deg)`
+    gate.style.opacity=String(clamp(1-opening**3*1.7))
+    gate.style.filter='none'
+  }
   return scale
 }
 
@@ -99,10 +106,14 @@ export function makeGate(cube:HTMLElement,reduced:boolean,refresh:()=>void,enter
     reset(){
       release()
       gate.querySelector('.grip')?.setAttribute('hidden','')
+      cube.style.opacity=''
+      cube.style.filter=''
       yaw=pitch=goal=hover=0
     },
     draw(t:number,dt:number,mx:number,my:number,index:number,remaining:number,opening:number){
-      const scale=project(gate,index,remaining,t,opening)
+      const progress=1-remaining
+      const far=index===5?clamp((.9-progress)/.37):remaining
+      const scale=project(gate,index,far,t,opening)
       gate.style.pointerEvents=scale>.58?'auto':'none'
       const ease=reduced?1:1-Math.exp(-dt*6)
       if(id<0){
@@ -111,10 +122,17 @@ export function makeGate(cube:HTMLElement,reduced:boolean,refresh:()=>void,enter
       }
       const over=!reduced&&(id>=0||cube.matches(':hover,:focus-visible'))
       hover+=(Number(over)-hover)*ease
-      const pose=floatPose(t,mx,my,remaining,hover,yaw,pitch)
+      const pose=floatPose(t,mx,my,far,hover,yaw,pitch)
       if(index===5){
+        const recoil=progress>.91?Math.sin((progress-.91)*70)*Math.exp(-38*(progress-.91)):0
+        pose.scale*=1-.115*recoil
+        pose.y+=recoil*8
+        pose.rz+=far*88+recoil*7
+        cube.style.opacity=String(clamp((1-far)*4))
+        cube.style.filter=far>.02?`brightness(${1+far*4}) blur(${far*3}px)`:''
         if(!grip&&!gate.querySelector('.grip'))grip=makeGrip(gate)
-        grip?.(pose,1-remaining,t,id>=0||Math.abs(yaw-goal)>12)
+        grip?.(pose,progress,t,id>=0||Math.abs(yaw-goal)>12,scale)
+        pose.scale*=scale
       }
       solid.style.transform=`translate(${pose.x}%,${pose.y}%) scale(${pose.scale}) rotateZ(${pose.rz}deg) rotateX(${pose.rx}deg) rotateY(${pose.ry}deg)`
     }

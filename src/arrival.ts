@@ -6,9 +6,10 @@ function smooth(x:number){
 
 export const atRest={x:0,y:0,bank:0,speed:0,progress:1,east:0,altitude:0,pitch:0,zoom:0,leg:0}
 export function flightDuration(from:number,to:number){
+  if(to===5)return 3800
   if(to===3)return 2840
   if(from===3)return 2460
-  return [1670,1680,2100,2840,1970,2670][to]
+  return [1670,1680,2100,2840,1970][to]
 }
 
 export function flightPath(p:number,from:number,to:number,start=atRest){
@@ -43,10 +44,13 @@ export function flightPath(p:number,from:number,to:number,start=atRest){
       zoom=6*speed
       break
     case 5: // A single steep plunge, braking as the hand reaches the cube.
-      y=-3.6*speed*(1-p)*1.55
-      pitch=.16*speed*(1-p)
-      bank=-.11*speed
-      zoom=10*wave*speed
+      {
+        const dive=Math.sin(Math.PI*Math.min(1,p/.5))
+        y=-2.9*dive
+        pitch=.11*dive
+        bank=-.15*dive
+        zoom=6*dive-speed*7
+      }
       break
     default:
       x=1.8*speed
@@ -65,7 +69,9 @@ export function shotAt(time:number,fly:number,opening:number,t=0,path=atRest){
   const pan=smooth((time-.82)/1.85)*(1-smooth(fly/.22))
   const kick=(start:number)=>time<start?0:Math.exp(-7*(time-start))
   const impact=time<3?(kick(.31)+.52*kick(.94)+.35*kick(1.47))*(1-smooth(time-2)):0
-  const shake=impact*Math.min(innerHeight,innerWidth,950)*.015
+  const strike=(at:number)=>path.leg!==5||path.progress<at?0:Math.exp(-27*(path.progress-at))*(1-smooth((path.progress-.96)/.04))
+  const hit=strike(.42)+.84*strike(.912)
+  const shake=(impact+hit)*Math.min(innerHeight,innerWidth,950)*.015
   const x=shake*(Math.sin(time*79)+.38*Math.sin(time*137))
   const y=shake*(Math.sin(time*96)+.31*Math.cos(time*169))
   const cx=.5+(phone?.05:.157)*pan+x/innerWidth
@@ -73,7 +79,7 @@ export function shotAt(time:number,fly:number,opening:number,t=0,path=atRest){
   const flash=smooth((time-.04)/.27)*(1-smooth((time-.31)/1.32))
   const idle=smooth((time-1.55)/1.45)*(1-opening*.75)
   const sway={x:idle*.082*Math.sin(t*.47),y:idle*.071*Math.sin(t*.69),fov:idle*.87*Math.sin(t*.53)}
-  return {time,cx,cy,x,y,flash,sway,path,roll:impact*.022*Math.sin(time*62)+idle*.012*Math.sin(t*.38)+path.bank,
+  return {time,cx,cy,x,y,flash,sway,path,hit,roll:(impact+hit)*.022*Math.sin(time*62)+idle*.012*Math.sin(t*.38)+path.bank,
     fov:53+17*(1-smooth((time-.24)/1.4))-impact*5+path.speed*7+path.zoom}
 }
 export type Shot=ReturnType<typeof shotAt>
