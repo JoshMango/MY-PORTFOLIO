@@ -142,7 +142,19 @@ try {
     assert.equal(await page.textContent('#resetView'),'100%')
     await page.keyboard.press('Escape')
     await page.waitForSelector('#warp')
-    await page.waitForSelector('#warp',{state:'detached'})
+    // The cube should still be pulling away well after the tunnel clears.
+    await page.waitForFunction(()=>{
+      const gate=document.querySelector('#gate')
+      const m=new DOMMatrix(getComputedStyle(gate).transform)
+      const zoom=Math.hypot(m.a,m.b)
+      return !document.querySelector('dialog[open]')&&Number(gate.style.opacity)>.8&&zoom>1.1&&zoom<2.5
+    },undefined,{timeout:10000})
+    await page.waitForFunction(()=>{
+      const gate=document.querySelector('#gate')
+      return !document.querySelector('#warp')&&!gate.style.translate&&!document.querySelector('#space').style.scale
+        &&Math.abs(new DOMMatrix(getComputedStyle(gate).transform).a-1)<.001
+    })
+    assert.equal(await page.getAttribute('body','data-index'),'2')
     assert.equal(await page.locator('dialog[open]').count(),0)
     assert.deepEqual(errors,[])
     await page.close()

@@ -56,7 +56,8 @@ export function makeWarp(dialog:HTMLDialogElement){
   const rays=Array.from({length:470},()=>({
     a:rand()*Math.PI*2,d:rand(),length:.12+rand()*.73,width:.5+rand()**5*6
   }))
-  let active=false,frame=0,opening=0
+  let advance:((now:number)=>void)|undefined
+  let opening=0
   const root=document.body
   const view:OrbitView={x:0,y:0,scale:1,angle:0,arrival:1}
   const room=dialog.querySelectorAll<HTMLElement>('.room-nav,#caption,.orbit-controls,.lens')
@@ -73,20 +74,18 @@ export function makeWarp(dialog:HTMLDialogElement){
     room.forEach(el=>el.style.opacity='')
   }
   function finish(){
-    cancelAnimationFrame(frame)
-    active=false
+    advance=undefined
     canvas.remove()
     clearFlight()
     clearRoom()
   }
   function play(direction:Direction,swap:()=>void){
-    if(active)finish()
+    if(advance)finish()
     const outward=direction==='exit'
     const start=performance.now(),before=direction==='enter'?765:1370
-    const after=outward?675:2200
+    const after=2200
     let midpoint=start+before
     let changed=false
-    active=true
     const mount=()=> (dialog.open?dialog:root).append(canvas)
     mount()
     // The speed lines are soft and fast. Keep the full-screen blend bounded
@@ -102,43 +101,52 @@ export function makeWarp(dialog:HTMLDialogElement){
       if(!changed&&now>=midpoint)midpoint=Math.max(midpoint,now-16)
       const second=now>=midpoint
       const done=now>=midpoint+after
-      if(!done)frame=requestAnimationFrame(paint)
       const orbit=second ? !outward : dialog.open
+      const throughCore=orbit||second
       // s is the time away from the cut, running in reverse on a dive.
       const s=clamp(second?(now-midpoint)/after:(midpoint-now)/before)
-      const tunnel=orbit?clamp(s/(second?.42:.53)):s
+      const tunnel=throughCore?clamp(s/(second?.42:.53)):s
       const p=.5+(second?.5:-.5)*tunnel
       const q=outward?1-p:p
       const peak=Math.sin(p*Math.PI)**2
       const kick=peak*unit*.016
       let dx=kick*(Math.sin(139*p)+.43*Math.sin(243*p))
       let dy=kick*(Math.cos(107*p)+.28*Math.cos(297*p))
-      const cover=orbit?1-ramp(s,.025,.16):ramp(p,.22,.455)*(1-ramp(p,.555,.82))
+      const cover=throughCore?1-ramp(s,.025,.16):ramp(p,.22,.455)
       const roll=(outward?-1:1)*peak
       opening=ramp(q,.07,.51)
       let centerY=h*.5
-      if(orbit){
+      let lens=1
+      if(throughCore){
         const u=clamp((s-.12)/.88)
         const coast=(1-u)**3
         // Fast change in apparent size near the light, zero terminal speed.
-        view.scale=1+12*coast/(1+3.2*u)
-        const pan=1-ramp(s,.105,.8)
-        const rest=orbitCenter(w,h)
-        centerY=rest+(.5*h-rest)*pan
+        const pull=coast/(1+3.2*u)
+        lens=1+12*pull
         // Both the frequency and displacement of the shake fall away.
         const phase=92*u-43*u*u
         const force=unit*.019*coast*ramp(s,.03,.135)
         dx=force*(Math.sin(phase)+.32*Math.sin(phase*2.17))
         dy=force*(Math.cos(phase*.82)+.38*Math.sin(phase*1.64))
-        view.x=dx
-        view.y=centerY-rest+dy
-        view.angle=(second?-1:1)*(.245*coast+.021*coast*Math.sin(phase*.74))
-        view.arrival=s
-        room.forEach(el=>el.style.opacity=String(ramp(s,.54,.82)))
-      }else{
+        if(orbit){
+          const rest=orbitCenter(w,h)
+          centerY=rest+(.5*h-rest)*(1-ramp(s,.105,.8))
+          view.scale=lens
+          view.x=dx
+          view.y=centerY-rest+dy
+          view.angle=(second?-1:1)*(.245*coast+.021*coast*Math.sin(phase*.74))
+          view.arrival=s
+          room.forEach(el=>el.style.opacity=String(ramp(s,.54,.82)))
+        }else{
+          // The gate squares its opening to set the apparent cube size.
+          opening=Math.sqrt(pull)
+        }
+      }
+      if(!orbit){
         gate.style.translate=space.style.translate=dx+'px '+dy+'px'
-        space.style.scale=String(1+peak*.25)
-        flight.forEach(el=>el.style.opacity=String(1-ramp(peak,.01,.43)))
+        space.style.scale=String(1+(second?opening:peak)*.25)
+        const ui=second?ramp(s,.54,.82):1-ramp(peak,.01,.43)
+        flight.forEach(el=>el.style.opacity=String(ui))
       }
       if(!changed&&second){
         changed=true
@@ -149,7 +157,7 @@ export function makeWarp(dialog:HTMLDialogElement){
       }
       // The portal is transparent by now. Let the camera finish easing
       // without another canvas pass or a last-frame layer change.
-      if(second&&s>=(orbit?.61:.68)){
+      if(second&&s>=.61){
         if(canvas.isConnected)canvas.remove()
         if(done)finish()
         return
@@ -161,14 +169,14 @@ export function makeWarp(dialog:HTMLDialogElement){
       ctx.translate(w*.5+dx,centerY+dy)
       ctx.rotate(roll*.41)
       ctx.globalCompositeOperation='lighter'
-      if(orbit&&s<.59){
+      if(throughCore&&s<.59){
         // Keep travelling through the aperture as the tunnel takes over.
-        const size=unit*.56*view.scale*Math.exp(6.5*Math.max(0,.12-s))
+        const size=unit*.56*lens*Math.exp(6.5*Math.max(0,.12-s))
         ctx.globalAlpha=ramp(s,.024,.132)*(1-ramp(s,.245,.59))
         ctx.drawImage(nucleus,-size/2,-size/2,size,size)
         ctx.save()
         ctx.scale(1,.024)
-        const width=unit*Math.min(2.25,.73*view.scale)
+        const width=unit*Math.min(2.25,.73*lens)
         ctx.drawImage(nucleus,-width/2,-width/2,width,width)
         ctx.restore()
       }
@@ -202,7 +210,7 @@ export function makeWarp(dialog:HTMLDialogElement){
         const a=ray.a+.18*peak*(1-d)
         const x=Math.cos(a)*radius,y=Math.sin(a)*radius
         const tail=1+ray.length*peak
-        ctx.globalAlpha=peak*(orbit?1-ramp(s,.18,.42):1-ramp(p,.69,.84))*Math.min(1,d*1.5)*(.35+.65*d)
+        ctx.globalAlpha=peak*(throughCore?1-ramp(s,.18,.42):1)*Math.min(1,d*1.5)*(.35+.65*d)
         ctx.lineWidth=ray.width*(.15+d*d)
         ctx.strokeStyle=i%12===0?'#ffb496':i%3?'#cb1023':'#600716'
         ctx.beginPath()
@@ -217,7 +225,8 @@ export function makeWarp(dialog:HTMLDialogElement){
       }
       ctx.restore()
     }
+    advance=paint
     paint(start)
   }
-  return {play,finish,view,get busy(){return active},get blocking(){return canvas.isConnected},get opening(){return opening}}
+  return {play,finish,view,get advance(){return advance},get busy(){return !!advance},get blocking(){return canvas.isConnected},get opening(){return opening}}
 }

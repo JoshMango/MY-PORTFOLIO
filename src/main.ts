@@ -64,6 +64,8 @@ const draw= (now:number)=>{
   world(t,travel,opening,mx,my,shot)
 }
 function tick(now:number){
+  // Sample the lens before projecting the cube and world for this frame.
+  warp.advance?.(now)
   if(!dialog.open&&(!booting||dirty))draw(now)
   if(!reduced)requestAnimationFrame(tick)
 }

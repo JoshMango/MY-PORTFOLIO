@@ -32,9 +32,9 @@ function project(gate:HTMLElement,n:number,distance:number,t:number,opening:numb
   gate.style.opacity=String(clamp((.92-distance)*7)*(1-.69*mist)*clamp(1-opening**3*1.7))
   gate.style.filter=mist>0?`blur(${mist*4.8}px)`:'none'
   gate.style.setProperty('--mist',String(mist))
-  gate.style.setProperty('--label',String(clamp((scale-.28)*3)))
-  gate.style.setProperty('--detail',String(clamp((scale-.46)*3)))
-  gate.style.setProperty('--hint',String(clamp((scale-.88)*9)))
+  gate.style.setProperty('--label',String(clamp((scale-.28)*3)*clamp((.6-opening)*3.5)))
+  gate.style.setProperty('--detail',String(clamp((scale-.46)*3)*clamp((.46-opening)*4)))
+  gate.style.setProperty('--hint',String(clamp((scale-.88)*9)*clamp((.17-opening)*10)))
   if(n===5){
     // The arm has its own depth and timing. Keep it in the frame while
     // the cube is still travelling out from the breach.
