@@ -29,7 +29,8 @@ The greeting fades in from black and holds for three seconds. Click or press Esc
 - `src/world.ts` renders the tunnel, lighting and particles.
 - `src/orbit.ts` positions the smaller topic cubes and handles dragging and hover previews.
 - `src/main.ts` handles navigation and camera movement.
-- `src/effects.ts` handles the portrait, text effects and audio.
+- `src/portrait.ts` draws the three-second ASCII vortex, contour particles and five idle poses. The initial portrait uses `src/assets/outline.png` and four more gestures share `src/assets/poses.png`.
+- `src/effects.ts` handles the text effects and audio.
 - `src/style.css` controls typography, the interface and responsive layout.
 
 Keep personal drafts in the ignored `portfolio-input/` directory. Publish only the information intended for visitors.

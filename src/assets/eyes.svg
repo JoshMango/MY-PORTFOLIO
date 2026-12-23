@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" fill="none">
+  <defs>
+    <radialGradient id="haze">
+      <stop stop-color="#ff0928" stop-opacity=".64"/>
+      <stop offset=".55" stop-color="#bc0018" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#78000b" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glass">
+      <stop stop-color="#ffbbac"/>
+      <stop offset=".45" stop-color="#ff615a" stop-opacity=".76"/>
+      <stop offset=".78" stop-color="#fa1021" stop-opacity=".36"/>
+      <stop offset="1" stop-color="#b20019" stop-opacity=".12"/>
+    </radialGradient>
+    <radialGradient id="iris">
+      <stop stop-color="#fff9de"/>
+      <stop offset=".1" stop-color="#ff9992"/>
+      <stop offset=".24" stop-color="#ff091e"/>
+      <stop offset=".61" stop-color="#640014"/>
+      <stop offset=".91" stop-color="#18000a"/>
+      <stop offset="1" stop-color="#be0014"/>
+    </radialGradient>
+    <linearGradient id="lash">
+      <stop stop-color="#ff172b"/>
+      <stop offset=".6" stop-color="#e40825" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#e40825" stop-opacity="0"/>
+    </linearGradient>
+    <path id="almond" d="M-212 0C-156-4-105-102 0-102S156-4 212 0C144 6 94 96 0 96S-144 6-212 0Z"/>
+    <clipPath id="rim"><use href="#almond"/></clipPath>
+    <g id="fibres">
+      <path fill="#ff1935" d="M-1-6L-7-47L-2-84L2-46L1-24L13-59L9-35Z"/>
+      <path d="M0-11L-4-40L-17-58L-20-82M5-21L18-47L12-77M-4-20L-19-42" stroke="#ff6062" stroke-width="1.4"/>
+      <path d="M0-9L-10-32L-30-75L-11-46Z" fill="#310007"/>
+    </g>
+    <g id="rays">
+      <use href="#fibres"/>
+      <use href="#fibres" transform="rotate(29) scale(.88 .94)"/>
+      <use href="#fibres" transform="rotate(58) scale(.9 1)"/>
+    </g>
+    <g id="eye">
+      <ellipse rx="340" ry="183" fill="url(#haze)"/>
+      <use href="#almond" fill="url(#glass)" stroke="#ff2736" stroke-width="3"/>
+      <g clip-path="url(#rim)">
+        <circle r="94" fill="url(#iris)" stroke="#ff857a" stroke-width="3"/>
+        <circle r="85" stroke="#ff2940" stroke-width="2" stroke-dasharray="43 6 12 4"/>
+        <use href="#rays"/>
+        <use href="#rays" transform="rotate(90)"/>
+        <use href="#rays" transform="rotate(180)"/>
+        <use href="#rays" transform="rotate(270)"/>
+        <path fill="#fff3d9" d="M0-54L4-8L15-15L8-4L55 0L9 4L16 16L4 9L0 54L-4 9L-15 15L-8 4L-55 0L-9-4L-16-16L-4-9Z"/>
+        <circle r="10" fill="#fff9e9"/>
+      </g>
+      <path fill="#ff2733" d="M-250-16C-174 16-124-111 0-111S174 16 250-16C173 32 102-101 0-101S-173 32-250-16Z"/>
+      <path d="M-236 12C-144 21-110 111 0 111S144 21 236 12" stroke="#fd243a" stroke-width="2"/>
+    </g>
+    <g id="wing">
+      <g stroke="url(#lash)">
+        <path d="M30-132C210-125 199-30 331-58S513-179 617-180M150-82C361 46 485-136 560-135" stroke-width="3"/>
+        <path d="M139 68C245-1 332 79 468-7L574-78M194 51C310 22 371 121 583-33" stroke-width="4"/>
+        <path d="M58 120C202 84 281 69 375 124L587 219M127 120Q264 82 371 144T592 206" stroke-width="2"/>
+        <path d="M99-144Q283-30 412-146L524-241" stroke-width="1.5"/>
+      </g>
+    </g>
+  </defs>
+  <g transform="translate(600 280) scale(1.6)">
+    <use href="#wing"/>
+    <use href="#wing" transform="scale(-1 1)"/>
+    <use href="#eye"/>
+    <circle r="17" fill="#ff635d"/>
+    <path fill="#fff" d="M0-46L6-8L40 0L6 8L0 46L-6 8L-40 0L-6-8Z"/>
+  </g>
+</svg>

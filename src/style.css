@@ -133,32 +133,50 @@ h1 span:last-child {color:var(--red)}
   transform:translate(-50%,-50%) translate3d(var(--dx,0),var(--dy,0),0);
 }
 #portrait,#ascii {width:100%;height:100%;position:absolute;inset:0}
-.art::before {content:'';position:absolute;inset:0;background:radial-gradient(ellipse,#040104c4 0%,#090103ad 43%,transparent 70%)}
-#portrait,#ascii.ink {opacity:calc(var(--reveal,1)*.79);filter:contrast(1.3) drop-shadow(0 0 8px #ff092b55);mask-image:linear-gradient(black 46%,#0008 72%,transparent 98%)}
-#ascii:not(.ink) {mix-blend-mode:screen}
-.signature {position:absolute;left:27%;bottom:12%;width:61%;filter:drop-shadow(0 2px 3px #000);transform:rotate(-3deg)}
+#portrait,#ascii {opacity:calc(var(--reveal,1)*.86);mask-image:linear-gradient(black 53%,#0009 75%,transparent 98%)}
+#portrait {filter:contrast(1.28) drop-shadow(0 0 10px #ff092b88)}
+#ascii {filter:contrast(1.22) saturate(1.25)}
+.art::before {
+  content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse at 50% 47%,#030104eb 12%,#0d0106b3 41%,#fe00201b 56%,transparent 72%);
+}
+.signature {position:absolute;left:27%;bottom:12%;width:61%;filter:drop-shadow(0 2px 3px #000);transform:rotate(-3deg) scale(1.14,.91)}
 .signature text {font:1000px 'Josh Signature';font-kerning:none}
 .signature path {stroke-dasharray:1;stroke-dashoffset:1}
 .ready .signature path {animation:sign var(--duration) var(--start) cubic-bezier(.34,.12,.44,.99) forwards}
 @keyframes sign {to{stroke-dashoffset:0}}
 #boot {--glitch-in:1.75s;--glitch-out:5.32s;background:black;display:grid;place-items:center;overflow:hidden;font:600 clamp(22px,5.2vw,102px) var(--tech);letter-spacing:-.045em;transition:opacity .68s;pointer-events:auto;z-index:10}
 #echo {
-  position:absolute;width:min(118vw,94vh);aspect-ratio:1;opacity:0;
+  position:absolute;inset:0;opacity:0;pointer-events:none;
   animation:glimpse .26s var(--glitch-in) steps(1),glimpse .32s var(--glitch-out) steps(1);
 }
-#echo img {position:absolute;width:100%;height:100%;inset:0;object-fit:contain}
-#echo img:last-child {
-  filter:brightness(1.8) drop-shadow(4px 0 #ff002c);
-  clip-path:polygon(0 15%,100% 15%,100% 18%,0 18%,0 30%,100% 30%,100% 32%,0 32%,0 34%,100% 34%,100% 35%,0 35%,0 58%,100% 58%,100% 62%,0 62%,0 71%,100% 71%,100% 72%,0 72%);
+#echo i {
+  position:absolute;translate:-50% -50%;width:min(24vw,38vh);aspect-ratio:1200/560;
+  background:url('./assets/eyes.svg') center / contain no-repeat;
+  mask-image:linear-gradient(90deg,transparent,#000 21% 79%,transparent);
+  filter:brightness(1.5) drop-shadow(0 0 6px #ff001a) drop-shadow(0 0 18px #e4001b88);
+}
+#echo i:nth-child(1) {left:50%;top:26%;width:min(62vw,94vh)}
+#echo i:nth-child(2) {left:16%;top:16%;rotate:-14deg;scale:.78}
+#echo i:nth-child(3) {left:85%;top:22%;rotate:11deg}
+#echo i:nth-child(4) {left:12%;top:46%;rotate:8deg;scale:1.1}
+#echo i:nth-child(5) {left:88%;top:54%;rotate:-14deg;scale:.77}
+#echo i:nth-child(6) {left:25%;top:72%;rotate:-9deg;scale:.96}
+#echo i:nth-child(7) {left:73%;top:76%;rotate:7deg;scale:1.18}
+#echo i:nth-child(8) {left:45%;top:87%;rotate:6deg;scale:.65}
+#echo i::after {
+  content:'';position:absolute;inset:0;background:inherit;
+  filter:brightness(1.6);
+  clip-path:polygon(0 24%,100% 24%,100% 26%,0 26%,0 34%,100% 34%,100% 38%,0 38%,0 43%,100% 43%,100% 45%,0 45%,0 51%,100% 51%,100% 52%,0 52%,0 71%,100% 71%,100% 74%,0 74%);
   animation:fracture .26s var(--glitch-in) steps(1),fracture .32s var(--glitch-out) steps(1);
 }
 @keyframes glimpse {
   0%,100% {opacity:0}
-  7% {opacity:.18;transform:translateX(-1.4%) scale(1.05)}
-  25% {opacity:.32;transform:translateX(.3%)}
-  54% {opacity:.07;transform:translateX(-.6%)}
-  65% {opacity:.23;transform:translateX(.4%) scale(1.015)}
-  87% {opacity:.09;transform:none}
+  7% {opacity:.38;transform:translateX(-1.4%) scale(1.05)}
+  25% {opacity:.68;transform:translateX(.3%)}
+  54% {opacity:.22;transform:translateX(-.6%)}
+  65% {opacity:.54;transform:translateX(.4%) scale(1.015)}
+  87% {opacity:.19;transform:none}
 }
 @keyframes fracture {
   0%,70% {transform:translateX(-4%)}
@@ -325,7 +343,13 @@ h3 {font:600 clamp(26px,4.3vh,64px)/1.08 var(--title);margin:.22em auto;letter-s
   #menuBtn i {width:21px}
   #brand img {width:43px}
   .art {width:min(128vw,68vh);left:53%;top:34%}
-  .signature {width:49%;left:35%;bottom:15%}
+  .signature {width:49%;left:31%;bottom:15%}
+  #echo i {width:36vw}
+  #echo i:nth-child(1) {width:88vw;top:31%}
+  #echo i:nth-child(3) {top:14%;left:81%}
+  #echo i:nth-child(4) {top:42%;left:16%}
+  #echo i:nth-child(5) {top:57%}
+  #echo i:nth-child(6) {top:65%;left:21%}
   .intro {top:auto;bottom:14.5%;transform:none;left:8vw}
   h1 {font-size:min(24vw,12.9vh);margin:.13em 0 .225em}
   .role {font-size:14px}

@@ -1,7 +1,8 @@
 import {makeWorld} from './world'
 import {sections,num} from './content'
 import {makeOrbit} from './orbit'
-import {scramble,assemble,toggleAudio,pulse} from './effects'
+import {scramble,toggleAudio,pulse} from './effects'
+import {assemble} from './portrait'
 
 const $=<E extends HTMLElement=HTMLElement>(selector:string)=>document.querySelector<E>(selector)!
 const dialog=$<HTMLDialogElement>('#details')
@@ -232,13 +233,6 @@ if(hashIndex()>0)enter(hashIndex())
 else if(reduced)ready()
 else{
   portrait.style.setProperty('--reveal','0')
-  // Both intro layers share the decoded hero image, including in the offline build.
-  for(let i=0;i<2;i++){
-    const layer=new Image()
-    layer.alt=''
-    layer.src=portrait.src
-    $('#echo').append(layer)
-  }
   // 800 ms of black, 1.55 s fade, three full seconds of legible type, then scramble.
   setTimeout(()=>{if(booting)scramble($('#boot b'),'JoshMango',530)},5350)
   setTimeout(ready,5820)
