@@ -1,5 +1,6 @@
 import posesUrl from './assets/poses.webp'
 import type {Shot} from './arrival'
+import {levitate} from './levitation'
 
 const symbols='0123/\\+<>%&@#$*'
 const size=1000
@@ -131,6 +132,7 @@ function scatterField(canvas:HTMLCanvasElement,frame:Frame){
 
 export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
   const ctx=canvas.getContext('2d')!
+  const float=levitate(canvas)
   const glyph=glyphs(ctx)
   const frames=[prepare(portrait)]
   const poses=new Image()
@@ -243,11 +245,15 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
   }
 
   let pausedAt:number|undefined,pausedDuration=0
-  return (shot:Shot,breakup:number)=>{
+  return (shot:Shot,breakup:number,mx:number,my:number)=>{
     const elapsed=shot.time
-    if(elapsed>=3&&elapsed-last<1/30&&!scatter&&!breakup&&pausedAt===undefined)return
+    if(elapsed>=3&&elapsed-last<1/30&&!scatter&&!breakup&&pausedAt===undefined){
+      // Reuse the last texture at display speed between ink updates.
+      float(elapsed-3-pausedDuration,active,0,mx,my,false)
+      return
+    }
     const dt=Math.min(.07,elapsed-last)
-    const resolution=Math.min(1152,Math.ceil(canvas.clientWidth*devicePixelRatio))
+    const resolution=Math.min(1152,Math.ceil(canvas.clientWidth*Math.max(1.35,devicePixelRatio)))
     if(last<0||canvas.width!==resolution){
       canvas.width=canvas.height=resolution
       ctx.scale(resolution/size,resolution/size)
@@ -271,6 +277,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     if(breakup>0){
       pausedAt??=elapsed
       fragment(frames[active],breakup)
+      float(pausedAt-3-pausedDuration,active,breakup,mx,my,true)
       return
     }
     if(pausedAt!==undefined){
@@ -295,5 +302,6 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     ctx.globalCompositeOperation='screen'
     ctx.globalAlpha=.27+.13*pulse+.26*burst
     ctx.drawImage(frame.halo,0,0,size,size)
+    float(t,active,0,mx,my,true)
   }
 }

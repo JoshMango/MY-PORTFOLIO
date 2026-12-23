@@ -31,7 +31,8 @@ const draw= (now:number)=>{
   last=now
   const ease=reduced?1:1-Math.exp(-dt*5.7)
   const phase=duration?Math.min(1,Math.max(0,(now-departed)/duration)):1
-  travel=origin+(index-origin)*phase*phase*(3-2*phase)
+  const progress=phase*phase*(3-2*phase)
+  travel=origin+(index-origin)*progress
   opening+=(Number(expanded)-opening)*ease
   mx+=(px-mx)*ease;my+=(py-my)*ease
   const t=reduced?0:now/1000
@@ -46,11 +47,11 @@ const draw= (now:number)=>{
   home.style.setProperty('--copy',String(Math.max(0,1-travel*2.9)))
   home.style.setProperty('--break',String(breakup))
   home.style.transform=`scale(${1+fly*.65})`
-  home.style.setProperty('--dx',mx*11+shot.x+'px')
-  home.style.setProperty('--dy',-my*8+shot.y+'px')
+  home.style.setProperty('--dx',shot.x+'px')
+  home.style.setProperty('--dy',shot.y+'px')
   home.style.setProperty('--ink',String(Math.max(0,Math.min(1,shot.time-1))*(1-breakup)))
-  if(!expanded&&breakup<1)drawInk?.(shot,breakup)
-  spinner.draw(t,dt,mx,my,shot,index,origin,travel,opening)
+  if(!expanded&&breakup<1)drawInk?.(shot,breakup,mx,my)
+  if(index)spinner.draw(t,dt,mx,my,index,1-progress,opening)
   world(t,travel,opening,mx,my,shot)
 }
 function tick(now:number){
@@ -100,11 +101,10 @@ function select(n:number){
     if(index&&!reduced&&Math.abs(travel-index)<.22){
       const old=copyGate(gate)
       gate.after(old)
-      const forward=n>index
       const flight=old.animate([
         {transform:gate.style.transform,opacity:1},
-        {transform:`translate(-50%,-50%) translate(${forward?-86:86}vw,10vh) scale(3.4) rotate(${forward?-22:22}deg)`,opacity:0}
-      ],{duration:490,easing:'cubic-bezier(.3,0,.2,1)'})
+        {transform:'translate(-50%,-50%) scale(3.7) rotate(-12deg)',opacity:0}
+      ],{duration:350,easing:'cubic-bezier(.3,0,.2,1)'})
       flight.onfinish=()=>old.remove()
     }
     spinner.reset()

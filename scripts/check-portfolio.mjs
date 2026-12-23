@@ -31,15 +31,21 @@ try {
     assert.ok(Math.abs(state.letterWidth-674)<1)
     const label=live?'live':'local'+i
     await page.waitForTimeout(4700)
+    const portrait=page.locator('.relief')
+    await portrait.waitFor({state:'visible'})
+    const initial=await portrait.evaluate(el=>el.style.transform)
+    const signature=await page.locator('.signature').boundingBox()
+    await page.waitForFunction(previous=>document.querySelector('.relief').style.transform!==previous,initial)
+    assert.deepEqual(await page.locator('.signature').boundingBox(),signature)
     await page.screenshot({path:'.work/'+label+'-home.jpg',quality:93})
-    const distant=page.locator('.gate[inert]:visible').filter({hasText:'Roles'})
-    const preview=await distant.boundingBox()
-    assert.ok(preview&&preview.width>20&&preview.width<100)
+    assert.equal(await page.locator('.gate:visible').count(),0)
     await page.mouse.wheel(0,360)
     await page.waitForFunction(()=>{
       const gate=document.querySelector('#gate')
-      const width=gate.getBoundingClientRect().width
-      return width>gate.clientWidth*.25&&width<gate.clientWidth*.65&&Number(gate.style.opacity)>.9
+      const rect=gate.getBoundingClientRect()
+      const opacity=Number(gate.style.opacity)
+      return Math.abs(rect.x+rect.width/2-innerWidth/2)<1&&Math.abs(rect.y+rect.height/2-innerHeight/2)<1
+        &&opacity>.2&&opacity<.7&&gate.style.getPropertyValue('--label')==='0'&&gate.style.filter!=='none'
     },undefined,{timeout:4000})
     await page.waitForFunction(()=>document.querySelector('#gate').style.getPropertyValue('--hint')==='1')
     await page.waitForTimeout(350)

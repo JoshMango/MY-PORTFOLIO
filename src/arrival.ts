@@ -8,7 +8,7 @@ function smooth(x:number){
 // and portrait canvas. Keep the first impact centered, then reframe the shot.
 export function shotAt(time:number,fly:number,opening:number,t=0){
   const phone=innerWidth<=720&&innerWidth<=innerHeight
-  const pan=smooth((time-.82)/1.85)*(1-fly)
+  const pan=smooth((time-.82)/1.85)*(1-smooth(fly/.22))
   const kick=(start:number)=>time<start?0:Math.exp(-7*(time-start))
   const impact=time<3?(kick(.31)+.52*kick(.94)+.35*kick(1.47))*(1-smooth(time-2)):0
   const shake=impact*Math.min(innerHeight,innerWidth,950)*.015
