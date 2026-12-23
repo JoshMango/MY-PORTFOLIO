@@ -1,4 +1,4 @@
-import type {OrbitView} from './warp'
+import {orbitCenter,type OrbitView} from './warp'
 const tau=2*Math.PI
 const corners=Array.from({length:8},(_,i)=>[i&1?1:-1,i&2?1:-1,i&4?1:-1])
 const faces=[[0,2,3,1],[4,5,7,6],[0,4,6,2],[1,3,7,5],[2,6,7,3],[0,1,5,4]]
@@ -24,7 +24,7 @@ export function orrery(canvas:HTMLCanvasElement){
   }))
   let width=0,height=0
   return (elapsed:number,yaw:number,alt:number,zoom:number,view:OrbitView)=>{
-    const w=innerWidth,h=innerHeight,phone=w<=720&&h>=w
+    const w=innerWidth,h=innerHeight
     if(width!==w||height!==h){
       width=w;height=h
       const dpi=Math.min(devicePixelRatio,1.65)
@@ -44,7 +44,7 @@ export function orrery(canvas:HTMLCanvasElement){
       const k=5.4/(distance-depth)
       return {x:(x*c+z*s)*radius*k,y:(ground*up-y*forward)*radius*k,depth,k}
     }
-    const cx=w*.5,cy=h*(phone?.35:.36)
+    const cx=w*.5,cy=orbitCenter(w,h)
     const moved=lastYaw!==yaw||lastAlt!==alt||lastZoom!==zoom
     const warping=view.scale>1
     // Pause the sky's local clock with its texture so the first live frame

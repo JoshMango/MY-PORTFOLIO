@@ -1,7 +1,44 @@
 type Direction='enter'|'exit'|'across'
-const ramp=(v:number,lo:number,hi:number)=>{
-  const x=Math.max(0,Math.min(1,(v-lo)/(hi-lo)))
+const clamp=(x:number)=>Math.min(1,Math.max(0,x))
+export const ramp=(v:number,lo:number,hi:number)=>{
+  const x=clamp((v-lo)/(hi-lo))
   return x*x*(3-2*x)
+}
+
+// Keep the camera and the tunnel aimed at the same point on phones too.
+export const orbitCenter=(w:number,h:number)=>h*(w<=720&&h>=w?.35:.36)
+
+// Bake the white-hot core and corona once, independent of zoom.
+function makeNucleus(){
+  const disc=document.createElement('canvas')
+  disc.width=disc.height=768
+  const g=disc.getContext('2d')!
+  g.translate(384,384)
+  const glow=g.createRadialGradient(0,0,0,0,0,384)
+  for(const [offset,color] of [
+    [0,'#ffffff'],[.071,'#fffbe6'],[.082,'#ffbd85'],[.105,'#ff4d24'],
+    [.17,'#ff200cdf'],[.38,'#e3061a72'],[.68,'#93021928'],[1,'#79001100']
+  ] as const)glow.addColorStop(offset,color)
+  g.fillStyle=glow
+  g.fillRect(-384,-384,768,768)
+  g.globalCompositeOperation='lighter'
+  for(let i=0;i<180;i++){
+    const a=i*2.4,length=49+165*(.5+.5*Math.sin(i*17))**6
+    g.strokeStyle=i%4?'#ff4f2226':'#ff936544'
+    g.lineWidth=i%3?.8:2
+    g.beginPath()
+    g.moveTo(30*Math.cos(a),30*Math.sin(a))
+    g.lineTo(length*Math.cos(a),length*Math.sin(a))
+    g.stroke()
+  }
+  for(let i=0;i<6;i++){
+    g.beginPath()
+    g.arc(0,0,35+i*3.3,i*2.1,i*2.1+1.8)
+    g.strokeStyle='#ffb56c99'
+    g.lineWidth=1.5
+    g.stroke()
+  }
+  return disc
 }
 
 export type OrbitView={x:number;y:number;scale:number;angle:number;arrival:number}
@@ -13,6 +50,7 @@ export function makeWarp(dialog:HTMLDialogElement){
   canvas.id='warp'
   canvas.setAttribute('aria-hidden','true')
   const ctx=canvas.getContext('2d')!
+  const nucleus=makeNucleus()
   let seed=158
   const rand=()=> (seed=seed*16807%2147483647)/2147483647
   const rays=Array.from({length:470},()=>({
@@ -44,7 +82,9 @@ export function makeWarp(dialog:HTMLDialogElement){
   function play(direction:Direction,swap:()=>void){
     if(active)finish()
     const outward=direction==='exit'
-    const start=performance.now(),duration=outward?1350:direction==='across'?1160:1530
+    const start=performance.now(),before=direction==='enter'?765:1370
+    const after=outward?675:2200
+    let midpoint=start+before
     let changed=false
     active=true
     const mount=()=> (dialog.open?dialog:root).append(canvas)
@@ -58,36 +98,49 @@ export function makeWarp(dialog:HTMLDialogElement){
     ctx.setTransform(density,0,0,density,0,0)
     const unit=Math.min(w,h)
     function paint(now:number){
-      const p=Math.min(1,Math.max(0,(now-start)/duration))
-      // Queue the camera before swap() starts the orbit's frame loop. Both
-      // renderers must see the same pose when the tunnel disappears.
-      if(p<1)frame=requestAnimationFrame(paint)
+      // A delayed frame at the cut must not consume the new shot.
+      if(!changed&&now>=midpoint)midpoint=Math.max(midpoint,now-16)
+      const second=now>=midpoint
+      const done=now>=midpoint+after
+      if(!done)frame=requestAnimationFrame(paint)
+      const orbit=second ? !outward : dialog.open
+      // s is the time away from the cut, running in reverse on a dive.
+      const s=clamp(second?(now-midpoint)/after:(midpoint-now)/before)
+      const tunnel=orbit?clamp(s/(second?.42:.53)):s
+      const p=.5+(second?.5:-.5)*tunnel
       const q=outward?1-p:p
       const peak=Math.sin(p*Math.PI)**2
       const kick=peak*unit*.016
-      const dx=kick*(Math.sin(139*p)+.43*Math.sin(243*p))
-      const dy=kick*(Math.cos(107*p)+.28*Math.cos(297*p))
-      const cover=ramp(p,.22,.455)*(1-ramp(p,.555,.82))
-      const orbit=p>=.5 ? !outward : dialog.open
+      let dx=kick*(Math.sin(139*p)+.43*Math.sin(243*p))
+      let dy=kick*(Math.cos(107*p)+.28*Math.cos(297*p))
+      const cover=orbit?1-ramp(s,.025,.16):ramp(p,.22,.455)*(1-ramp(p,.555,.82))
       const roll=(outward?-1:1)*peak
       opening=ramp(q,.07,.51)
-      const veil=String(1-ramp(peak,.01,.43))
+      let centerY=h*.5
       if(orbit){
-        // Transform the projected points instead of scaling and re-rasterizing
-        // the two masked, full-screen layers on every frame.
-        const settle=1-ramp(p,.72,.96)
-        view.x=dx*settle
-        view.y=dy*settle
-        view.angle=-roll*.384*settle
-        view.scale=1+peak*peak*2*settle
-        view.arrival=p<.5?1:Math.min(1,(p-.5)/.45)
-        room.forEach(el=>el.style.opacity=veil)
+        const u=clamp((s-.12)/.88)
+        const coast=(1-u)**3
+        // Fast change in apparent size near the light, zero terminal speed.
+        view.scale=1+12*coast/(1+3.2*u)
+        const pan=1-ramp(s,.105,.8)
+        const rest=orbitCenter(w,h)
+        centerY=rest+(.5*h-rest)*pan
+        // Both the frequency and displacement of the shake fall away.
+        const phase=92*u-43*u*u
+        const force=unit*.019*coast*ramp(s,.03,.135)
+        dx=force*(Math.sin(phase)+.32*Math.sin(phase*2.17))
+        dy=force*(Math.cos(phase*.82)+.38*Math.sin(phase*1.64))
+        view.x=dx
+        view.y=centerY-rest+dy
+        view.angle=(second?-1:1)*(.245*coast+.021*coast*Math.sin(phase*.74))
+        view.arrival=s
+        room.forEach(el=>el.style.opacity=String(ramp(s,.54,.82)))
       }else{
         gate.style.translate=space.style.translate=dx+'px '+dy+'px'
         space.style.scale=String(1+peak*.25)
-        flight.forEach(el=>el.style.opacity=veil)
+        flight.forEach(el=>el.style.opacity=String(1-ramp(peak,.01,.43)))
       }
-      if(!changed&&p>=.5){
+      if(!changed&&second){
         changed=true
         if(outward)clearRoom()
         else clearFlight()
@@ -96,19 +149,30 @@ export function makeWarp(dialog:HTMLDialogElement){
       }
       // The portal is transparent by now. Let the camera finish easing
       // without another canvas pass or a last-frame layer change.
-      if(p>=.84){
+      if(second&&s>=(orbit?.61:.68)){
         if(canvas.isConnected)canvas.remove()
-        if(p===1)finish()
+        if(done)finish()
         return
       }
       ctx.clearRect(0,0,w,h)
       ctx.fillStyle=`rgba(4,0,4,${cover})`
       ctx.fillRect(0,0,w,h)
       ctx.save()
-      ctx.translate(w*.5+dx,h*(orbit?.36+.14*cover:.5)+dy)
+      ctx.translate(w*.5+dx,centerY+dy)
       ctx.rotate(roll*.41)
       ctx.globalCompositeOperation='lighter'
-      const travel=q*q*(3-2*q)
+      if(orbit&&s<.59){
+        // Keep travelling through the aperture as the tunnel takes over.
+        const size=unit*.56*view.scale*Math.exp(6.5*Math.max(0,.12-s))
+        ctx.globalAlpha=ramp(s,.024,.132)*(1-ramp(s,.245,.59))
+        ctx.drawImage(nucleus,-size/2,-size/2,size,size)
+        ctx.save()
+        ctx.scale(1,.024)
+        const width=unit*Math.min(2.25,.73*view.scale)
+        ctx.drawImage(nucleus,-width/2,-width/2,width,width)
+        ctx.restore()
+      }
+      const travel=p*p*(3-2*p)
       // Foreshortened edges and broken strips of the cube's inner faces.
       if(cover>0)for(let i=0;i<24;i++){
         const depth=(1+i/24-travel*2%1)%1
@@ -132,13 +196,13 @@ export function makeWarp(dialog:HTMLDialogElement){
         }
         ctx.restore()
       }
-      for(const [i,ray] of rays.entries()){
+      if(tunnel<1)for(const [i,ray] of rays.entries()){
         const d=(ray.d+travel*1.7)%1
         const radius=unit*.066/(1.04-d)
         const a=ray.a+.18*peak*(1-d)
         const x=Math.cos(a)*radius,y=Math.sin(a)*radius
         const tail=1+ray.length*peak
-        ctx.globalAlpha=peak*(1-ramp(p,.69,.84))*Math.min(1,d*1.5)*(.35+.65*d)
+        ctx.globalAlpha=peak*(orbit?1-ramp(s,.18,.42):1-ramp(p,.69,.84))*Math.min(1,d*1.5)*(.35+.65*d)
         ctx.lineWidth=ray.width*(.15+d*d)
         ctx.strokeStyle=i%12===0?'#ffb496':i%3?'#cb1023':'#600716'
         ctx.beginPath()

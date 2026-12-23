@@ -1,5 +1,5 @@
 import {orrery} from './orrery'
-import type {OrbitView} from './warp'
+import {ramp,type OrbitView} from './warp'
 import { topics, sections, num } from './content'
 import { pulse } from './effects'
 
@@ -64,7 +64,9 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
         copy.textContent='Copied ✓'
       }catch{copy.textContent='github.com/JoshMango'}
     }
-    if(!reduced)caption.animate([{opacity:.3,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:240})
+    // During arrival the camera controls the whole interface fade. A separate
+    // caption animation would make the text flash through the core.
+    if(!reduced&&view.arrival===1)caption.animate([{opacity:.3,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:240})
   }
 
   function draw(dt=0){
@@ -84,19 +86,18 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
     time+=dt
     const {project,radius}=render(time,yaw,alt,zoom,view)
     const c=Math.cos(view.angle)*view.scale,s=Math.sin(view.angle)*view.scale
-    heading.style.transform=`translate(-50%,-50%) translate3d(${view.x}px,${view.y}px,0) rotate(${view.angle}rad) scale(${view.scale})`
+    heading.style.transform=`translate(-50%,-50%) translate3d(${view.x}px,${view.y}px,0) rotate(${view.angle}rad) scale(${Math.min(2.6,view.scale)})`
     const size=Math.min(1,radius/(innerHeight*.375))
     heading.style.fontSize=Math.min(innerHeight*.064,radius*.152*zoom)+'px'
     // Let the planets pass in front of the title when viewed edge on.
-    heading.style.opacity=String(Math.min(1,Math.abs(alt)*4,view.arrival*2))
+    heading.style.opacity=String(Math.min(1,Math.abs(alt)*4)*ramp(view.arrival,.43,.61))
     nodes.forEach((node,i)=>{
       const a=phase+i*step()
       const p=project(Math.sin(a),.018*Math.sin(time*1.3+i),Math.cos(a))
-      // Stagger the cubes on the camera timeline, including on a skipped frame.
-      const delay=.32*i/Math.max(1,nodes.length-1)
-      const remaining=Math.min(1,(1-view.arrival)/(1-delay))**3
-      const x2=view.x+c*p.x-s*p.y,y2=view.y+s*p.x+c*p.y+innerHeight*.06*remaining
-      const scale=(1-.88*remaining)*view.scale*p.k*.67*Math.max(innerWidth<=720?1:.77,size)
+      // The camera reveals the planets at their real positions on the track.
+      const x2=view.x+c*p.x-s*p.y,y2=view.y+s*p.x+c*p.y
+      const scale=Math.min(4,view.scale)*p.k*.67*Math.max(innerWidth<=720?1:.77,size)
+      node.style.opacity=String(ramp(view.arrival,.22,.39))
       node.style.transform=`translate(-50%,-50%) translate3d(${x2}px,${y2}px,0) rotate(${view.angle}rad) scale(${scale})`
       node.style.pointerEvents=p.y>innerHeight*.29||p.y<-innerHeight*.29?'none':'auto'
       node.style.zIndex=String(20+Math.round(p.depth*12))

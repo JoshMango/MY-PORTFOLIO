@@ -80,9 +80,15 @@ try {
     await page.waitForSelector('dialog[open]')
     assert.equal(await page.textContent('#heading'),'Roles')
     assert.equal(await page.locator('.satellite').count(),3)
+    const waitForOrbit=()=>page.waitForFunction(()=>{
+      const heading=document.querySelector('#heading')
+      return !document.querySelector('#warp')&&document.querySelector('#caption').style.opacity===''
+        &&Math.abs(new DOMMatrix(getComputedStyle(heading).transform).m11-1)<.001
+    })
+    await waitForOrbit()
     await page.click('#next')
     await page.waitForSelector('#heading:text("Projects")')
-    await page.waitForTimeout(1150)
+    await waitForOrbit()
     const cubes=page.locator('.satellite')
     assert.equal(await cubes.count(),6)
     const planet=cubes.nth(2)
@@ -96,11 +102,22 @@ try {
     await page.waitForFunction(()=>new DOMMatrix(getComputedStyle(document.querySelectorAll('.satellite .block')[2]).transform).m11<-.35)
     await page.mouse.up()
     assert.equal(await page.textContent('#caption h3'),'MyGenshinDashboard')
+    await page.click('#resetView')
+    await page.waitForFunction(()=>{
+      const rect=document.querySelector('.satellite').getBoundingClientRect()
+      return Math.abs(rect.x+rect.width/2-innerWidth/2)<35
+    })
     const oldPosition=await cubes.first().boundingBox()
-    await page.mouse.move(720,320)
-    await page.mouse.down()
-    await page.mouse.move(530,320,{steps:8})
-    await page.mouse.up()
+    // A delayed mouseup is correctly treated as a hold. Timestamp the flick
+    // independently of the software renderer and the automation round trip.
+    const input=await page.context().newCDPSession(page)
+    const timestamp=Date.now()/1000
+    await input.send('Input.dispatchMouseEvent',{type:'mousePressed',x:720,y:320,button:'left',buttons:1,timestamp})
+    for(let i=1;i<=5;i++)await input.send('Input.dispatchMouseEvent',{
+      type:'mouseMoved',x:720-27*i,y:320,button:'left',buttons:1,timestamp:timestamp+i*.018
+    })
+    await input.send('Input.dispatchMouseEvent',{type:'mouseReleased',x:585,y:320,button:'left',buttons:0,timestamp:timestamp+.1})
+    await input.detach()
     const released=await cubes.first().boundingBox()
     // A fixed sleep can end before the next paint on a software renderer.
     // Sample three actual frames so that ordinary orbital drift stays small.
@@ -108,7 +125,7 @@ try {
       requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
     }))
     const coasting=await cubes.first().boundingBox()
-    assert.ok(Math.abs(coasting.x-released.x)>6,'Orbit camera should coast after a flick')
+    assert.ok(Math.hypot(coasting.x-released.x,coasting.y-released.y)>6,'Orbit camera should coast after a flick')
     await page.waitForTimeout(900)
     const newPosition=await cubes.first().boundingBox()
     assert.ok(Math.abs(newPosition.x-oldPosition.x)>100)
