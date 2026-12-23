@@ -1,29 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" fill="none">
   <defs>
-    <radialGradient id="haze">
-      <stop stop-color="#ff0928" stop-opacity=".64"/>
-      <stop offset=".55" stop-color="#bc0018" stop-opacity=".24"/>
-      <stop offset="1" stop-color="#78000b" stop-opacity="0"/>
-    </radialGradient>
-    <radialGradient id="glass">
-      <stop stop-color="#ffbbac"/>
-      <stop offset=".45" stop-color="#ff615a" stop-opacity=".76"/>
-      <stop offset=".78" stop-color="#fa1021" stop-opacity=".36"/>
-      <stop offset="1" stop-color="#b20019" stop-opacity=".12"/>
-    </radialGradient>
-    <radialGradient id="iris">
-      <stop stop-color="#fff9de"/>
-      <stop offset=".1" stop-color="#ff9992"/>
-      <stop offset=".24" stop-color="#ff091e"/>
-      <stop offset=".61" stop-color="#640014"/>
-      <stop offset=".91" stop-color="#18000a"/>
-      <stop offset="1" stop-color="#be0014"/>
-    </radialGradient>
-    <linearGradient id="lash">
-      <stop stop-color="#ff172b"/>
-      <stop offset=".6" stop-color="#e40825" stop-opacity=".7"/>
-      <stop offset="1" stop-color="#e40825" stop-opacity="0"/>
-    </linearGradient>
     <path id="almond" d="M-212 0C-156-4-105-102 0-102S156-4 212 0C144 6 94 96 0 96S-144 6-212 0Z"/>
     <clipPath id="rim"><use href="#almond"/></clipPath>
     <g id="fibres">
@@ -37,10 +13,9 @@
       <use href="#fibres" transform="rotate(58) scale(.9 1)"/>
     </g>
     <g id="eye">
-      <ellipse rx="340" ry="183" fill="url(#haze)"/>
-      <use href="#almond" fill="url(#glass)" stroke="#ff2736" stroke-width="3"/>
+      <use href="#almond" fill="#aa0e20" fill-opacity=".32" stroke="#ff3544" stroke-width="3"/>
       <g clip-path="url(#rim)">
-        <circle r="94" fill="url(#iris)" stroke="#ff857a" stroke-width="3"/>
+        <circle r="94" fill="#160309" stroke="#ff857a" stroke-width="3"/>
         <circle r="85" stroke="#ff2940" stroke-width="2" stroke-dasharray="43 6 12 4"/>
         <use href="#rays"/>
         <use href="#rays" transform="rotate(90)"/>
@@ -53,7 +28,7 @@
       <path d="M-236 12C-144 21-110 111 0 111S144 21 236 12" stroke="#fd243a" stroke-width="2"/>
     </g>
     <g id="wing">
-      <g stroke="url(#lash)">
+      <g stroke="#b2182b" stroke-opacity=".72">
         <path d="M30-132C210-125 199-30 331-58S513-179 617-180M150-82C361 46 485-136 560-135" stroke-width="3"/>
         <path d="M139 68C245-1 332 79 468-7L574-78M194 51C310 22 371 121 583-33" stroke-width="4"/>
         <path d="M58 120C202 84 281 69 375 124L587 219M127 120Q264 82 371 144T592 206" stroke-width="2"/>
