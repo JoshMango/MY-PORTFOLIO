@@ -31,11 +31,16 @@ try {
     assert.ok(Math.abs(state.letterWidth-674)<1)
     const label=live?'live':'local'+i
     await page.waitForTimeout(4700)
-    const portrait=page.locator('.relief')
+    const portrait=page.locator('#ascii.ink')
     await portrait.waitFor({state:'visible'})
     const initial=await portrait.evaluate(el=>el.style.transform)
     const signature=await page.locator('.signature').boundingBox()
-    await page.waitForFunction(previous=>document.querySelector('.relief').style.transform!==previous,initial)
+    await page.waitForFunction(previous=>document.querySelector('#ascii').style.transform!==previous,initial)
+    const rigid=await portrait.evaluate(el=>{
+      const m=new DOMMatrix(getComputedStyle(el).transform)
+      return m.is2D&&Math.abs(m.a-m.d)<1e-5&&Math.abs(m.b+m.c)<1e-5
+    })
+    assert.ok(rigid,'Floating must preserve the aspect ratio and angles of the original portrait')
     assert.deepEqual(await page.locator('.signature').boundingBox(),signature)
     await page.screenshot({path:'.work/'+label+'-home.jpg',quality:93})
     assert.equal(await page.locator('.gate:visible').count(),0)

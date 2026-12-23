@@ -1,6 +1,9 @@
 import * as T from 'three'
 import type {Shot} from './arrival'
 
+// The lens passes these two blocks at different points along each bend.
+const crossings=[{at:.33,size:1.18,x:.16,y:-.13},{at:.68,size:1.48,x:-.25,y:.12}]
+
 function launch(time:number,seed:number){
   const p=Math.max(0,Math.min(1,(time-.13-(seed*13.3%1)*.57)/(1.18+(seed*7.8%1)*1.04)))
   return 1-(1-p)**2.5
@@ -32,13 +35,15 @@ void main(){
   vec3 L=normalize(vec3(0.,0.,-42.)-point);
   vec3 side=normalize(vec3(-point.xy,-1.4));
   float lum=clamp(.18+dot(side,n)*.76+dot(n,L)*.25,0.,1.);
-  float rim=pow(1.-max(dot(n,normalize(-point)),0.),2.);
-  float reflection=pow(max(0.,dot(n,normalize(side+normalize(-point)))),6.);
+  vec3 viewDir=normalize(cameraPosition-point);
+  float rim=pow(1.-max(dot(n,viewDir),0.),2.);
+  float reflection=pow(max(0.,dot(n,normalize(side+viewDir))),6.);
   float stripe=sin(dot(local,vec3(3.,4.,-2.))+seed*6.);
   float fleck=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))));
   float lit=lum*(.32+.54*seed+.14*stripe)+rim*.22;
   float edge=1.-smoothstep(.0,.005+px*1.1,d);
-  float hot=clamp(.36+dot(side,n)*.52+stripe*.25+seed*.38,0.,1.);
+  float nearRim=.32*(1.-smoothstep(2.,9.,-point.z));
+  float hot=clamp(.36+dot(side,n)*.52+stripe*.25+seed*.38,nearRim,1.);
   vec3 col=vec3(.027,.009,.018)+vec3(.77,.021,.043)*lit;
   col+=vec3(.16,.032,.039)*reflection;
   col+=vec3(1.,.057,.06)*hot*(.62*edge+.22*exp(-d*20.));
@@ -86,7 +91,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
       scale:.09+rand()*.42,phase:rand()*6,spin:rand()-.5,
       start:.18+rand()*.22,pass:(i%2?.94:1.47)+(rand()-.5)*.46}
   })
-  const blocks=new T.InstancedMesh(new T.BoxGeometry(),material,count+anchors.length+debris.length)
+  const blocks=new T.InstancedMesh(new T.BoxGeometry(),material,count+anchors.length+debris.length+crossings.length)
   blocks.frustumCulled=false
   scene.add(blocks)
   const temp=new T.Object3D()
@@ -146,7 +151,8 @@ export function makeWorld(canvas: HTMLCanvasElement) {
   return (t:number,travel:number,opening:number,mx:number,my:number,shot:Shot)=>{
     const fly=Math.min(1,travel*1.3)
     const dist=travel*32+opening*18
-    const inFlight=Math.sin(Math.PI*(travel%1))**2
+    const {path}=shot
+    const inFlight=path.speed**2
     uniforms.time.value=t;uniforms.flying.value=fly+shot.flash
     particles.material.uniforms.dist.value=dist
     particles.material.uniforms.arrival.value=Math.min(3,shot.time)
@@ -154,9 +160,13 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     camera.fov=shot.fov+shot.sway.fov
     camera.setViewOffset(w,h,w*(.5-focusX),h*(.5-focusY),w,h)
     const aim=Math.min(1,time*.45)
-    camera.position.set(mx*.37*aim+Math.sin(travel*3)*.6+shot.sway.x,
-      my*.32*aim+Math.sin(travel*5)*.32+shot.sway.y,0)
-    camera.rotation.z=Math.sin(travel*3.14)*.15+opening*.46+shot.roll
+    camera.position.set(mx*.37*aim+path.x+shot.sway.x,my*.32*aim+path.y+shot.sway.y,0)
+    // Aim back toward the far light while nearer objects sweep past the lens.
+    camera.rotation.set(-Math.atan2(path.y,30),Math.atan2(path.x,30),opening*.46+shot.roll,'YXZ')
+    const clearance=()=>{
+      const gap=temp.position.distanceTo(camera.position)
+      if(gap<temp.scale.x*1.4)temp.scale.setScalar(gap*.7)
+    }
     for(let i=0;i<count;i++){
       const a=items[i], z=((a.z-dist-(a.beam?0:t*.54))%58+58)%58
       const phase=a.phase+t*(.63+a.spin*.42)
@@ -173,6 +183,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
       }
       const k=Math.min(1,(58-z)*.25)
       temp.scale.set(k*a.size,k*a.size,k*a.depth)
+      if(!a.beam&&z<2)clearance()
       project(i,time,a.phase)
     }
     anchors.forEach(([x,y,s,r],i)=>{
@@ -197,9 +208,18 @@ export function makeWorld(canvas: HTMLCanvasElement) {
         temp.rotation.set(a*1.4,a*.6,a+b.phase)
         const fade=Math.min(1,(32-z)*.5,z*.8)
         temp.scale.setScalar(b.scale*fade*Math.min(1,inFlight*3+opening*.58))
+        if(z<1)clearance()
       }
       temp.updateMatrix()
       blocks.setMatrixAt(count+anchors.length+i,temp.matrix)
+    })
+    crossings.forEach((b,i)=>{
+      temp.position.set(b.x,b.y,(path.progress-b.at)*32)
+      temp.rotation.set(.34+i*.23,path.progress*.9-i,.42*path.progress+i*.53)
+      temp.scale.setScalar(b.size*Math.min(1,inFlight*2.9))
+      clearance()
+      temp.updateMatrix()
+      blocks.setMatrixAt(count+anchors.length+debris.length+i,temp.matrix)
     })
     blocks.instanceMatrix.needsUpdate=true
     renderer.render(scene,camera)
@@ -216,18 +236,23 @@ function canvasTunnel(canvas:HTMLCanvasElement){
     const w=innerWidth,h=innerHeight
     if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
     ctx.clearRect(0,0,w,h)
-    const cx=w*shot.cx,cy=h*shot.cy
+    const {path}=shot
+    const cx=w*shot.cx+h*path.x/30,cy=h*shot.cy-h*path.y/30
     const dist=travel*24+opening*12+t*.28
     const sorted=blocks.map(b=>({...b,z:((b.d-dist+Math.sin(b.a+t*.6)*1.45)%30+30)%30})).sort((a,b)=>b.z-a.z)
+    if(path.speed)for(const b of crossings){
+      sorted.push({a:Math.atan2(-b.y,b.x),r:Math.hypot(b.x,b.y),d:0,
+        z:(b.at-path.progress)*32,size:b.size*Math.min(1,path.speed**2*2.9)})
+    }
     for(const b of sorted){
       if(b.z<.5)continue
       const f=shot.time<3?launch(shot.time,b.a):1
       if(!f)continue
-      const k=h*f/(b.z+(1-f)*24)*(1-shot.sway.fov*.02),s=b.size*k*f*Math.min(1,30-b.z)
+      const k=h*f/(b.z+(1-f)*24)*(1-shot.sway.fov*.02-path.speed*.14),s=b.size*k*f*Math.min(1,30-b.z)
       const phase=b.a+t*(.63+b.size*.24)
       ctx.save()
-      ctx.translate(cx-(mx+shot.sway.x)*k,cy+(my+shot.sway.y)*k)
-      ctx.rotate(b.a+Math.sin(travel*3.14)*.16+shot.roll+Math.cos(phase)*.046)
+      ctx.translate(cx-(mx+shot.sway.x+path.x)*k,cy+(my+shot.sway.y+path.y)*k)
+      ctx.rotate(b.a+shot.roll+Math.cos(phase)*.046)
       ctx.translate((b.r+Math.sin(phase)*.35)*k,0)
       ctx.rotate(Math.sin(phase*1.23)*.14)
       ctx.strokeStyle='#c51c27'

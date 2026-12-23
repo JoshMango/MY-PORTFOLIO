@@ -3,7 +3,7 @@ import {sections,num} from './content'
 import {makeOrbit} from './orbit'
 import {scramble,toggleAudio,pulse} from './effects'
 import {assemble} from './portrait'
-import {launchInterface,shotAt} from './arrival'
+import {atRest,flightPath,launchInterface,shotAt} from './arrival'
 import {copyGate,labelGate,makeGate} from './gate'
 
 const $=<E extends HTMLElement=HTMLElement>(selector:string)=>document.querySelector<E>(selector)!
@@ -22,6 +22,7 @@ const world=makeWorld($('#world'))
 const spinner=makeGate(cube,reduced,refresh,()=>{if(index&&!expanded)navigate(index)})
 const showOrbit=makeOrbit(dialog,navigate,reduced)
 let origin=0,departed=0,duration=0
+let routeFrom=0,pathStart=atRest,path=atRest
 const hashIndex=()=>sections.findIndex(s=>s.toLowerCase()===location.hash.slice(1))
 const draw= (now:number)=>{
   const dt=Math.min(.05,(now-last)*.001)
@@ -37,7 +38,8 @@ const draw= (now:number)=>{
   mx+=(px-mx)*ease;my+=(py-my)*ease
   const t=reduced?0:now/1000
   const fly=Math.min(1,travel*1.3)
-  const shot=shotAt(Math.max(0,(now-launched)*.001),fly,opening,t)
+  path=flightPath(progress,routeFrom,index,pathStart)
+  const shot=shotAt(Math.max(0,(now-launched)*.001),fly,opening,t,path)
   space.style.setProperty('--cx',shot.cx*100+'%')
   space.style.setProperty('--cy',shot.cy*100+'%')
   space.style.setProperty('--flash',String(shot.flash))
@@ -94,6 +96,8 @@ function select(n:number){
   if(booting&&n)ready()
   if(n!==index){
     skipLaunch()
+    pathStart=path
+    routeFrom=index
     origin=travel
     departed=performance.now()
     duration=reduced?0:Math.abs(n-index)===1?1720:1100

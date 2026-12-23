@@ -4,9 +4,37 @@ function smooth(x:number){
   return p*p*(3-2*p)
 }
 
+// Each leg enters its bend from a different heading. The first climbs,
+// sweeps right, then dips. Returning retraces the curve in reverse.
+const bends=[
+  [1.45,-3.45,2.32],
+  [-.36,-3.08,2.65],
+  [2.95,-3.84,2.38],
+  [-1.88,3.22,2.6],
+  [.45,3.65,2.47]
+]
+export const atRest={x:0,y:0,bank:0,speed:0,progress:1}
+export function flightPath(p:number,from:number,to:number,start=atRest){
+  if(p>=1||from===to)return atRest
+  const [heading,turn,radius]=bends[Math.max(0,Math.max(from,to)-1)%bends.length]
+  const u=from>to?1-p:p
+  const angle=heading+turn*(u-.23)
+  const speed=Math.sin(Math.PI*p)
+  const distance=radius*speed
+  // Carry the previous camera offset through a mid-flight change of target.
+  const carry=1-smooth(p/.4)
+  return {
+    x:start.x*carry+distance*Math.cos(angle),
+    y:start.y*carry+distance*Math.sin(angle)*.88,
+    bank:start.bank*carry+speed*.27*Math.sin(angle),
+    speed:Math.min(1,start.speed*carry+speed),
+    progress:p
+  }
+}
+
 // Normalized screen coordinates are shared by the lens flare, WebGL projection
 // and portrait canvas. Keep the first impact centered, then reframe the shot.
-export function shotAt(time:number,fly:number,opening:number,t=0){
+export function shotAt(time:number,fly:number,opening:number,t=0,path=atRest){
   const phone=innerWidth<=720&&innerWidth<=innerHeight
   const pan=smooth((time-.82)/1.85)*(1-smooth(fly/.22))
   const kick=(start:number)=>time<start?0:Math.exp(-7*(time-start))
@@ -19,8 +47,8 @@ export function shotAt(time:number,fly:number,opening:number,t=0){
   const flash=smooth((time-.04)/.27)*(1-smooth((time-.31)/1.32))
   const idle=smooth((time-1.55)/1.45)*(1-opening*.75)
   const sway={x:idle*.082*Math.sin(t*.47),y:idle*.071*Math.sin(t*.69),fov:idle*.87*Math.sin(t*.53)}
-  return {time,cx,cy,x,y,flash,sway,roll:impact*.022*Math.sin(time*62)+idle*.012*Math.sin(t*.38),
-    fov:53+17*(1-smooth((time-.24)/1.4))-impact*5}
+  return {time,cx,cy,x,y,flash,sway,path,roll:impact*.022*Math.sin(time*62)+idle*.012*Math.sin(t*.38)+path.bank,
+    fov:53+17*(1-smooth((time-.24)/1.4))-impact*5+path.speed*7}
 }
 export type Shot=ReturnType<typeof shotAt>
 

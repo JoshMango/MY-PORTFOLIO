@@ -1,6 +1,6 @@
 import posesUrl from './assets/poses.webp'
 import type {Shot} from './arrival'
-import {levitate} from './levitation'
+import {embers,levitate} from './levitation'
 
 const symbols='0123/\\+<>%&@#$*'
 const size=1000
@@ -33,6 +33,33 @@ function glyphs(ctx:Pen){
   }
 }
 
+// The four gesture drawings have a gray wash beneath the silver strokes.
+// Derive strand coverage once, before sampling the glow and the ASCII points.
+// Green distinguishes silver from the red eye, mask, collar and fingers.
+function strandCoverage(ink:Pen){
+  const w=ink.canvas.width,h=Math.ceil(w*.59)
+  const pixels=ink.getImageData(0,0,w,h)
+  const rgba=pixels.data
+  const soft=surface(w,h)
+  soft.filter='blur(5px)'
+  soft.drawImage(ink.canvas,0,0)
+  const local=soft.getImageData(0,0,w,h).data
+  const row=w*4
+  for(let k=row;k<rgba.length-row;k+=4){
+    const red=rgba[k],green=rgba[k+1],alpha=rgba[k+3]
+    if(!alpha||green<10||green<red*.42)continue
+    const silver=clamp((green-10)/25)*clamp((green-red*.42)/(red*.29+1))
+    // Smooth single-pixel speckles without blurring the eye or the glove.
+    const neighbors=rgba[k-3]+rgba[k+5]+rgba[k+1-row]+rgba[k+1+row]
+    const strand=.52*green+.12*neighbors
+    const value=strand+.35*(strand-local[k+1])
+    const line=clamp((value-129)/106)
+    const coverage=.018+.94*line*line*(3-2*line)
+    rgba[k+3]=alpha*(1-silver*(1-coverage))
+  }
+  ink.putImageData(pixels,0,0)
+}
+
 // A frame retains the original drawing, plus a small soft light pass and a
 // sparse map of the actual illuminated pixels from which glyphs can escape.
 function prepare(source:HTMLImageElement,cell=-1):Frame {
@@ -43,6 +70,7 @@ function prepare(source:HTMLImageElement,cell=-1):Frame {
   const edge=ink.canvas.width
   const inset=portrait?0:edge*.035
   ink.drawImage(source,x,y,w,h,inset,inset,edge-inset*2,edge-inset*2)
+  if(!portrait)strandCoverage(ink)
   const map=surface(200)
   map.drawImage(ink.canvas,0,0,200,200)
   const rgba=map.getImageData(0,0,200,200).data
@@ -132,7 +160,6 @@ function scatterField(canvas:HTMLCanvasElement,frame:Frame){
 
 export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
   const ctx=canvas.getContext('2d')!
-  const float=levitate(canvas)
   const glyph=glyphs(ctx)
   const frames=[prepare(portrait)]
   const poses=new Image()
@@ -248,8 +275,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
   return (shot:Shot,breakup:number,mx:number,my:number)=>{
     const elapsed=shot.time
     if(elapsed>=3&&elapsed-last<1/30&&!scatter&&!breakup&&pausedAt===undefined){
-      // Reuse the last texture at display speed between ink updates.
-      float(elapsed-3-pausedDuration,active,0,mx,my,false)
+      levitate(canvas,elapsed-3-pausedDuration,0,mx,my)
       return
     }
     const dt=Math.min(.07,elapsed-last)
@@ -277,7 +303,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     if(breakup>0){
       pausedAt??=elapsed
       fragment(frames[active],breakup)
-      float(pausedAt-3-pausedDuration,active,breakup,mx,my,true)
+      levitate(canvas,pausedAt-3-pausedDuration,breakup,mx,my)
       return
     }
     if(pausedAt!==undefined){
@@ -295,6 +321,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     }
     const frame=frames[active]
     const pulse=.5+.5*Math.sin(t*2.3)
+    embers(ctx,t,false,mx,my)
     ctx.globalAlpha=.84
     ctx.drawImage(frame.image,0,0,size,size)
     if(burst>0)tear(ctx,frame,t,burst)
@@ -302,6 +329,7 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     ctx.globalCompositeOperation='screen'
     ctx.globalAlpha=.27+.13*pulse+.26*burst
     ctx.drawImage(frame.halo,0,0,size,size)
-    float(t,active,0,mx,my,true)
+    embers(ctx,t,true,mx,my)
+    levitate(canvas,t,0,mx,my)
   }
 }
