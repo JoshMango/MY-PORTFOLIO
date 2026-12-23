@@ -1,4 +1,4 @@
-import posesUrl from './assets/poses.png'
+import posesUrl from './assets/poses.webp'
 
 const symbols='0123/\\+<>%&@#$*'
 const size=1000
