@@ -1,14 +1,17 @@
 import {sections,num} from './content'
+import {makeGrip} from './grip'
 
 const clamp=(x:number)=>Math.min(1,Math.max(0,x))
 
 export function labelGate(gate:HTMLElement,n:number){
+  gate.dataset.stop=String(n)
   gate.querySelectorAll('small').forEach(el=>el.textContent=num(n)+' / '+num(sections.length-1))
   gate.querySelectorAll('strong').forEach(el=>el.textContent=sections[n])
 }
 
 export function copyGate(gate:HTMLElement){
   const copy=gate.cloneNode(true) as HTMLElement
+  copy.querySelector('.grip')?.remove()
   copy.removeAttribute('id')
   copy.querySelectorAll('[id]').forEach(el=>el.removeAttribute('id'))
   copy.inert=true
@@ -41,13 +44,14 @@ function floatPose(t:number,mx:number,my:number,far:number,hover=0,yaw=0,pitch=0
   const depth=Math.sin(t*1.07)*.042+hover*.055
   const rx=pitch-15+hover*5+Math.sin(t*1.29)*5+my*9-far*14
   const ry=yaw-22+hover*8+Math.sin(t*.95)*8+mx*12-far*(21+Math.sin(t*.88)*12)
-  return `translate(${drift}%,${bob}%) scale(${1+depth}) rotateZ(${Math.sin(t*.8)*4}deg) rotateX(${rx}deg) rotateY(${ry}deg)`
+  return {x:drift,y:bob,scale:1+depth,rz:Math.sin(t*.8)*4,rx,ry}
 }
 
 // Keep the button's hit area stable while its six faces float in perspective.
 export function makeGate(cube:HTMLElement,reduced:boolean,refresh:()=>void,enter:()=>void){
   const gate=cube.parentElement!
   const solid=cube.querySelector<HTMLElement>('.solid')!
+  let grip:ReturnType<typeof makeGrip>
   let id=-1,x=0,y=0,angle=0,tilt=0,yaw=0,pitch=0,goal=0
   let dragged=false,velocity=0,last=0,hover=0
   function release(){
@@ -94,6 +98,7 @@ export function makeGate(cube:HTMLElement,reduced:boolean,refresh:()=>void,enter
   return {
     reset(){
       release()
+      gate.querySelector('.grip')?.setAttribute('hidden','')
       yaw=pitch=goal=hover=0
     },
     draw(t:number,dt:number,mx:number,my:number,index:number,remaining:number,opening:number){
@@ -106,7 +111,12 @@ export function makeGate(cube:HTMLElement,reduced:boolean,refresh:()=>void,enter
       }
       const over=!reduced&&(id>=0||cube.matches(':hover,:focus-visible'))
       hover+=(Number(over)-hover)*ease
-      solid.style.transform=floatPose(t,mx,my,remaining,hover,yaw,pitch)
+      const pose=floatPose(t,mx,my,remaining,hover,yaw,pitch)
+      if(index===5){
+        if(!grip&&!gate.querySelector('.grip'))grip=makeGrip(gate)
+        grip?.(pose,1-remaining,t,id>=0||Math.abs(yaw-goal)>12)
+      }
+      solid.style.transform=`translate(${pose.x}%,${pose.y}%) scale(${pose.scale}) rotateZ(${pose.rz}deg) rotateX(${pose.rx}deg) rotateY(${pose.ry}deg)`
     }
   }
 }

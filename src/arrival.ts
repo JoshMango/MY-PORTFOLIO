@@ -4,32 +4,58 @@ function smooth(x:number){
   return p*p*(3-2*p)
 }
 
-// Each leg enters its bend from a different heading. The first climbs,
-// sweeps right, then dips. Returning retraces the curve in reverse.
-const bends=[
-  [1.45,-3.45,2.32],
-  [-.36,-3.08,2.65],
-  [2.95,-3.84,2.38],
-  [-1.88,3.22,2.6],
-  [.45,3.65,2.47]
-]
-export const atRest={x:0,y:0,bank:0,speed:0,progress:1}
+export const atRest={x:0,y:0,bank:0,speed:0,progress:1,east:0,altitude:0,pitch:0,zoom:0,leg:0}
+export function flightDuration(from:number,to:number){
+  if(to===3)return 2840
+  if(from===3)return 2460
+  return [1670,1680,2100,2840,1970,2670][to]
+}
+
 export function flightPath(p:number,from:number,to:number,start=atRest){
-  if(p>=1||from===to)return atRest
-  const [heading,turn,radius]=bends[Math.max(0,Math.max(from,to)-1)%bends.length]
-  const u=from>to?1-p:p
-  const angle=heading+turn*(u-.23)
-  const speed=Math.sin(Math.PI*p)
-  const distance=radius*speed
-  // Carry the previous camera offset through a mid-flight change of target.
-  const carry=1-smooth(p/.4)
-  return {
-    x:start.x*carry+distance*Math.cos(angle),
-    y:start.y*carry+distance*Math.sin(angle)*.88,
-    bank:start.bank*carry+speed*.27*Math.sin(angle),
-    speed:Math.min(1,start.speed*carry+speed),
-    progress:p
+  if(p>=1||from===to)return {...atRest,east:to===3?1:0}
+  const speed=Math.sin(Math.PI*p),wave=Math.sin(2*Math.PI*p)
+  const leg=to===3?3:from===3?4:to
+  let x=0,y=0,bank=0,pitch=0,altitude=0,zoom=0
+  const east=to===3?start.east+(1-start.east)*smooth((p-.12)/.55):start.east*(1-smooth((p-.08)/.47))
+  switch(leg){
+    case 1: // Vault over the first obstruction, then drop below the next.
+      y=2.65*wave
+      x=-.58*speed
+      pitch=-.13*wave
+      zoom=3*speed
+      break
+    case 2: // Two fast lateral banks, close to the horizontal plane.
+      x=3.14*wave
+      y=-.72*speed
+      bank=-.42*wave
+      break
+    case 3: // Turn east high over the plateau and descend to the deck.
+      altitude=5.3*speed**2-.23*Math.exp(-(((p-.923)/.04)**2))*smooth((1-p)/.04)
+      bank=-.26*Math.sin(Math.PI*east)
+      x=1.7*speed*(1-east)
+      zoom=-5*speed
+      break
+    case 4: // Rise vertically before banking away from the island.
+      altitude=4.8*Math.sin(Math.PI*Math.min(1,p/.77))**2
+      bank=.52*speed
+      x=-2.8*speed
+      y=-1.25*wave
+      zoom=6*speed
+      break
+    case 5: // A single steep plunge, braking as the hand reaches the cube.
+      y=-3.6*speed*(1-p)*1.55
+      pitch=.16*speed*(1-p)
+      bank=-.11*speed
+      zoom=10*wave*speed
+      break
+    default:
+      x=1.8*speed
+      y=1.5*wave
   }
+  const carry=1-smooth(p/.4)
+  return {x:x+start.x*carry,y:y+start.y*carry,bank:bank+start.bank*carry,
+    pitch:pitch+start.pitch*carry,altitude:altitude+start.altitude*carry,
+    zoom:zoom+start.zoom*carry,speed:Math.min(1,start.speed*carry+speed),progress:p,leg,east}
 }
 
 // Normalized screen coordinates are shared by the lens flare, WebGL projection
@@ -48,7 +74,7 @@ export function shotAt(time:number,fly:number,opening:number,t=0,path=atRest){
   const idle=smooth((time-1.55)/1.45)*(1-opening*.75)
   const sway={x:idle*.082*Math.sin(t*.47),y:idle*.071*Math.sin(t*.69),fov:idle*.87*Math.sin(t*.53)}
   return {time,cx,cy,x,y,flash,sway,path,roll:impact*.022*Math.sin(time*62)+idle*.012*Math.sin(t*.38)+path.bank,
-    fov:53+17*(1-smooth((time-.24)/1.4))-impact*5+path.speed*7}
+    fov:53+17*(1-smooth((time-.24)/1.4))-impact*5+path.speed*7+path.zoom}
 }
 export type Shot=ReturnType<typeof shotAt>
 

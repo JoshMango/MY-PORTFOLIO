@@ -3,7 +3,7 @@ import {sections,num} from './content'
 import {makeOrbit} from './orbit'
 import {scramble,toggleAudio,pulse} from './effects'
 import {assemble} from './portrait'
-import {atRest,flightPath,launchInterface,shotAt} from './arrival'
+import {atRest,flightDuration,flightPath,launchInterface,shotAt} from './arrival'
 import {copyGate,labelGate,makeGate} from './gate'
 
 const $=<E extends HTMLElement=HTMLElement>(selector:string)=>document.querySelector<E>(selector)!
@@ -40,7 +40,8 @@ const draw= (now:number)=>{
   const fly=Math.min(1,travel*1.3)
   path=flightPath(progress,routeFrom,index,pathStart)
   const shot=shotAt(Math.max(0,(now-launched)*.001),fly,opening,t,path)
-  space.style.setProperty('--cx',shot.cx*100+'%')
+  space.style.setProperty('--cx',(shot.cx-path.east*1.6)*100+'%')
+  space.style.setProperty('--east',String(path.east))
   space.style.setProperty('--cy',shot.cy*100+'%')
   space.style.setProperty('--flash',String(shot.flash))
   space.style.setProperty('--cover',String((1-fly)*Math.min(1,shot.time*.6)))
@@ -53,11 +54,15 @@ const draw= (now:number)=>{
   home.style.setProperty('--dy',shot.y+'px')
   home.style.setProperty('--ink',String(Math.max(0,Math.min(1,shot.time-1))*(1-breakup)))
   if(!expanded&&breakup<1)drawInk?.(shot,breakup,mx,my)
-  if(index)spinner.draw(t,dt,mx,my,index,1-progress,opening)
+  if(index){
+    // Give the landing and takeoff room to play before revealing the next title.
+    const wait=index===3?.39:routeFrom===3?.28:0
+    spinner.draw(t,dt,mx,my,index,Math.min(1,(1-progress)/(1-wait)),opening)
+  }
   world(t,travel,opening,mx,my,shot)
 }
 function tick(now:number){
-  if(!booting||dirty)draw(now)
+  if(!dialog.open&&(!booting||dirty))draw(now)
   if(!reduced)requestAnimationFrame(tick)
 }
 function refresh(){
@@ -100,7 +105,7 @@ function select(n:number){
     routeFrom=index
     origin=travel
     departed=performance.now()
-    duration=reduced?0:Math.abs(n-index)===1?1720:1100
+    duration=reduced?0:flightDuration(index,n)
     pulse()
     if(index&&!reduced&&Math.abs(travel-index)<.22){
       const old=copyGate(gate)
@@ -197,7 +202,7 @@ addEventListener('wheel',e=>{
   if(now-lastWheel>150)total=0
   const burst=now-lastWheel<105
   lastWheel=now
-  if(now-lastStep<(reduced?350:burst?1560:1240))return
+  if(now-lastStep<(reduced?350:duration*(burst?.93:.76)))return
   total+=e.deltaY*(e.deltaMode===1?20:1)
   if(Math.abs(total)<30)return
   select(index+Math.sign(total))

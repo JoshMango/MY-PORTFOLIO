@@ -32,7 +32,9 @@ button {border:none;background:transparent;font:inherit;padding:0}
 button:hover,a:hover {color:var(--red)}
 button:focus-visible,a:focus-visible {outline:2px solid #ff4655;outline-offset:5px}
 #space,#light,#world,.shade,#home,#boot {position:fixed;inset:0;pointer-events:none}
-#space {background:#070206;overflow:hidden}
+#space {background:linear-gradient(#08010a 3%,#490719 29%,#e03633 48%,#7d0a1f 54%,#230313 68%,#030106 86%);overflow:hidden}
+#light {opacity:calc(1 - var(--east,0))}
+#space::before {filter:brightness(calc(1 - var(--east,0)))}
 #light {
   background:radial-gradient(ellipse 23% 2% at var(--cx) var(--cy),#fff1cd,#ff32378c 35%,transparent),
     radial-gradient(ellipse at var(--cx) var(--cy),#ffbeb1 0%,#ff1a21 9%,#980009 22%,#370309 43%,#0a0206 68%);
@@ -207,6 +209,10 @@ h1 span:last-child {color:var(--red)}
   position:fixed;top:50%;left:50%;width:var(--size);height:var(--size);
   perspective:calc(var(--size)*4.6);
 }
+.gate[data-stop="3"] {--size:min(31vh,44vw)}
+.gate[data-stop="5"] {--size:min(29vh,38vw)}
+.grip {position:absolute;inset:-150%;width:400%;height:400%;pointer-events:none;filter:drop-shadow(0 0 5px #ff071ba1) drop-shadow(0 0 20px #ef001c56);mask-image:linear-gradient(black 78%,transparent 100%)}
+.gate[data-stop="5"] .spin-hint,.gate[data-stop="3"] .spin-hint {top:160%;z-index:1}
 .core {width:100%;height:100%;display:block;transform-style:preserve-3d;color:white;cursor:grab;touch-action:pinch-zoom;user-select:none}
 #cube.grabbing {cursor:grabbing}
 .solid {position:absolute;inset:0;transform-style:preserve-3d}
@@ -247,14 +253,16 @@ header,footer,#rail {transition:opacity .25s}
 .inside :is(header,footer,#rail,#home) {visibility:hidden;pointer-events:none}
 dialog {
   position:fixed;inset:0;margin:0;padding:0;border:0;max-height:none;max-width:none;
-  width:100%;height:100%;color:inherit;background:transparent;overflow:hidden;
-  overscroll-behavior:contain;touch-action:pinch-zoom;user-select:none;cursor:grab;
+  width:100%;height:100%;color:inherit;background:#000;overflow:hidden;
+  overscroll-behavior:contain;touch-action:none;user-select:none;cursor:grab;
 }
-dialog::backdrop {
-  background:linear-gradient(#050104db,transparent 28%,#05010544 48%,#050104ef 70%,#050104 97%),
-    radial-gradient(ellipse at 50% 36%,#1201049c,#090105d4 75%);
-  animation:materialize .48s both;
-}
+dialog::backdrop {background:#000}
+dialog[open] {animation:emerge .82s cubic-bezier(.2,.7,.22,1) both}
+@keyframes emerge {from{opacity:0;transform:scale(.62)}to{opacity:1;transform:none}}
+#cosmos {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mask-image:linear-gradient(#0006,#000 19%,#000 58%,#0003 74%,#0004)}
+.lens {position:absolute;bottom:5%;right:var(--gutter);display:flex;align-items:center;z-index:55;background:#050306d9;border:1px solid #ff59603d;border-radius:26px}
+.lens button {width:36px;height:36px;font-size:21px}
+#resetView {font:11px var(--mono);width:42px;color:#ffc6c6}
 @keyframes materialize {from{opacity:0}to{opacity:1}}
 .room-nav,.orbit-controls,.actions,.link {display:flex;align-items:center}
 .room-nav,.readout,.tools,.link {
@@ -264,40 +272,31 @@ dialog::backdrop {
 .room-nav button {text-transform:inherit;letter-spacing:inherit;padding:12px 0}
 .hint {position:absolute;left:50%;transform:translateX(-50%);color:#e8ced1;display:flex;align-items:center;gap:12px;white-space:nowrap}
 .hint::before,.hint::after {content:'';width:28px;height:1px;background:var(--red)}
-.orbit {position:absolute;top:36%;width:100%;height:0}
+.orbit {
+  position:absolute;inset:0;pointer-events:none;--center:36%;
+  mask-image:linear-gradient(transparent 5%,black 13%,black 61%,transparent 67%);
+}
 #heading {
-  position:absolute;left:50%;top:0;transform:translate(-50%,-50%);letter-spacing:.02em;
+  position:absolute;left:50%;top:var(--center);transform:translate(-50%,-50%);letter-spacing:.02em;
   font:800 min(4.65vw,6.5vh)/1 var(--tech);color:#fff8ef;margin:0;
   text-shadow:0 0 35px #ff102e,0 3px 12px #120003;pointer-events:none;
   animation:materialize .6s .14s backwards;
 }
-#ring {position:absolute;left:50%;top:0}
-#ring::before,#ring::after {
-  content:'';position:absolute;transform:translate(-50%,-50%);
-  border:1px solid #ff41495e;border-radius:50%;height:calc(var(--ry)*2);width:calc(var(--rx)*2);
-  box-shadow:0 0 14px #ed192a18,inset 0 0 12px #ff001529;pointer-events:none;
-}
-#ring::after {width:calc(var(--rx)*1.92);height:calc(var(--ry)*1.93);border:1px dashed #ff767630}
+#ring {position:absolute;left:50%;top:var(--center)}
 .satellite {
   --size:min(14.2vh,17vw);position:absolute;top:0;left:0;width:var(--size);height:var(--size);
-  color:#fff;touch-action:pinch-zoom;
+  color:#fff;touch-action:none;cursor:grab;
 }
 .satellite .float,.satellite .block {position:absolute;inset:0;transform-style:preserve-3d;display:block}
 .satellite .float {perspective:calc(var(--size)*5);animation:arrive .65s var(--delay) cubic-bezier(.22,.84,.32,1) both}
 @keyframes arrive {from{scale:.12;opacity:0;translate:0 6vh}to{scale:1;opacity:1;translate:0 0}}
-.satellite .block {
-  transform:rotateX(-13deg) rotateY(var(--turn));
-  transition:transform .33s;
-  animation:levitate 4s calc(var(--delay)*-16) ease-in-out infinite;
-}
-@keyframes levitate {0%,100%{translate:0 -3px}50%{translate:0 4px}}
+.satellite .block {will-change:transform}
 .satellite .face {border-color:#fc303bc9;box-shadow:inset 0 0 20px #ff001f3d,0 0 12px #ff11303d}
 .satellite .front {background:linear-gradient(145deg,#770511,#240309 54%,#100106 82%,#470309);gap:9%}
 .satellite .side {background:linear-gradient(95deg,#060004,#49030e 88%,#b00a12)}
 .satellite .top {background:linear-gradient(170deg,#e9202a,#790511 50%,#300008)}
 .satellite svg {width:25%;color:#ff6370}
 .satellite strong {font:600 calc(var(--size)*.132)/1.06 var(--title);letter-spacing:-.035em;padding:0 .18em;color:#fff;text-shadow:0 1px 4px #000}
-.satellite:is([aria-pressed=true],:focus-visible) .block {transform:rotateX(-7deg) rotateY(-9deg) scale(1.08)}
 .satellite[aria-pressed=true] .front {
   border-color:#ffad97;background:linear-gradient(142deg,#bd0919,#630412 50%,#240107);
   box-shadow:0 0 28px #ff102578,inset 0 0 23px #ff344660;
@@ -307,7 +306,7 @@ dialog::backdrop {
 .dragging .satellite .block {transition:none}
 #caption {
   position:absolute;top:66%;bottom:1.5%;left:50%;translate:-50% 0;
-  width:min(68vw,850px);text-align:center;overflow:auto;scrollbar-width:thin;
+  width:min(68vw,850px);z-index:48;text-align:center;overflow:auto;scrollbar-width:thin;
   scrollbar-color:#a11327 transparent;touch-action:pan-y pinch-zoom;user-select:text;cursor:auto;
   padding:0 8px 12px;
 }
@@ -319,7 +318,7 @@ h3 {font:600 clamp(26px,4.3vh,64px)/1.08 var(--title);margin:.22em auto;letter-s
 .actions {justify-content:center;flex-wrap:wrap;gap:0 2em}
 .link {gap:.6em;border-bottom:1px solid #ff2537;padding:.6em 0}
 .link span {font-size:1.2em}
-.orbit-controls {position:absolute;left:var(--gutter);right:var(--gutter);top:73%;justify-content:space-between;pointer-events:none}
+.orbit-controls {z-index:52;position:absolute;left:var(--gutter);right:var(--gutter);top:73%;justify-content:space-between;pointer-events:none}
 .orbit-controls button {
   display:grid;place-items:center;width:48px;height:48px;border:1px solid #ff66668c;
   background:#16020699;border-radius:50%;font:22px var(--mono);pointer-events:auto;
@@ -330,9 +329,11 @@ h3 {font:600 clamp(26px,4.3vh,64px)/1.08 var(--title);margin:.22em auto;letter-s
   .hint {font-size:9px;gap:5px;top:5.2vh}
   .hint::before,.hint::after {width:16px}
   .satellite {--size:min(20.5vw,11.7vh)}
+  .lens {bottom:1%;right:50%;transform:translateX(50%)}
+  .lens button {height:30px}
+  #details #caption {bottom:6.5%}
   .satellite strong {font-size:calc(var(--size)*.135)}
-  .orbit {top:35%}
-  #heading {font-size:6.5vw}
+  .orbit {--center:35%;mask-image:linear-gradient(transparent 8%,black 14%,black 55%,transparent 61%)}
   #caption {width:96%;top:60%;bottom:1%;padding-inline:4vw}
   #caption p {font-size:clamp(14px,1.84vh,18px)}
   #caption h3 {font-size:min(6.3vw,3.6vh);max-width:76%;margin-block:.32em}
@@ -345,6 +346,7 @@ h3 {font:600 clamp(26px,4.3vh,64px)/1.08 var(--title);margin:.22em auto;letter-s
 @media(max-height:580px) and (orientation:landscape){
   .room-nav {top:0;font-size:10px}
   .satellite {--size:15vh}
+  .lens {bottom:1%;right:1%}
   .satellite strong {font-size:calc(var(--size)*.135)}
   #caption {top:64%;width:77vw}
   #caption p {font-size:13px;margin:.34em auto}

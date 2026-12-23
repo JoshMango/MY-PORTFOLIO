@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type {Shot} from './arrival'
+import {makeIsland} from './island'
 
 // The lens passes these two blocks at different points along each bend.
 const crossings=[{at:.33,size:1.18,x:.16,y:-.13},{at:.68,size:1.48,x:-.25,y:.12}]
@@ -61,6 +62,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
   }
   const renderer = new T.WebGLRenderer({canvas,context:gl,alpha:true,antialias:true})
   const scene = new T.Scene()
+  const island=makeIsland(scene)
   const camera = new T.PerspectiveCamera(53,1,.1,80)
   const uniforms={time:{value:0},flying:{value:0}}
   const material = new T.ShaderMaterial({uniforms,vertexShader,fragmentShader})
@@ -148,10 +150,18 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     blocks.setMatrixAt(i,temp.matrix)
   }
   const source=new T.Vector3(0,0,-46)
+  let cruise=0,lastTime=0
   return (t:number,travel:number,opening:number,mx:number,my:number,shot:Shot)=>{
     const fly=Math.min(1,travel*1.3)
-    const dist=travel*32+opening*18
+    const dt=Math.min(.06,t-lastTime)
+    lastTime=t
+    if(shot.time>2.8)cruise+=dt*1.55*(1-fly)*(1-opening)
+    const dist=travel*32+opening*18+cruise
     const {path}=shot
+    const {east,altitude}=path
+    island(t,east)
+    const tunnel=1-T.MathUtils.smoothstep(east,.12,.66)
+    blocks.visible=particles.visible=tunnel>0
     const inFlight=path.speed**2
     uniforms.time.value=t;uniforms.flying.value=fly+shot.flash
     particles.material.uniforms.dist.value=dist
@@ -160,9 +170,12 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     camera.fov=shot.fov+shot.sway.fov
     camera.setViewOffset(w,h,w*(.5-focusX),h*(.5-focusY),w,h)
     const aim=Math.min(1,time*.45)
-    camera.position.set(mx*.37*aim+path.x+shot.sway.x,my*.32*aim+path.y+shot.sway.y,0)
+    camera.position.set(mx*.37*aim*(1-east)+path.x+shot.sway.x-altitude*east*.82,
+      my*.32*aim+path.y+shot.sway.y+altitude,east*(mx*.57+shot.sway.x))
     // Aim back toward the far light while nearer objects sweep past the lens.
-    camera.rotation.set(-Math.atan2(path.y,30),Math.atan2(path.x,30),opening*.46+shot.roll,'YXZ')
+    camera.rotation.set(-Math.atan2(path.y,30)+path.pitch-east*(.045+altitude*.078),
+      Math.atan2(path.x,30)-east*Math.PI/2,opening*.46+shot.roll,'YXZ')
+    if(!tunnel){renderer.render(scene,camera);return}
     const clearance=()=>{
       const gap=temp.position.distanceTo(camera.position)
       if(gap<temp.scale.x*1.4)temp.scale.setScalar(gap*.7)
@@ -181,7 +194,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
         temp.position.set(a.x+Math.sin(phase)*.45,a.y+Math.cos(phase*1.21)*.52,-z)
         temp.rotation.set(Math.sin(phase)*.96,Math.cos(phase)*1.38,2*(a.spin*t*.1+a.phase))
       }
-      const k=Math.min(1,(58-z)*.25)
+      const k=Math.min(1,(58-z)*.25)*tunnel
       temp.scale.set(k*a.size,k*a.size,k*a.depth)
       if(!a.beam&&z<2)clearance()
       project(i,time,a.phase)
@@ -192,7 +205,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
       temp.position.set((x-focusX)*w/h*4.6+Math.cos(a)*.095,
         (focusY-y)*4.6+Math.sin(a*1.18)*.15,-z+travel*7)
       temp.rotation.set(.38+Math.sin(a)*.27,r*1.8+t*.14,r+Math.sin(a*.86)*.22)
-      temp.scale.setScalar(s*z*(1-fly))
+      temp.scale.setScalar(s*z*(1-fly)*Math.max(0,1-cruise*.14))
       project(count+i,time,i*.347+.21)
     })
     debris.forEach((b,i)=>{
@@ -207,7 +220,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
         temp.position.set(b.x*Math.cos(a)-b.y*Math.sin(a),b.x*Math.sin(a)+b.y*Math.cos(a),-z)
         temp.rotation.set(a*1.4,a*.6,a+b.phase)
         const fade=Math.min(1,(32-z)*.5,z*.8)
-        temp.scale.setScalar(b.scale*fade*Math.min(1,inFlight*3+opening*.58))
+        temp.scale.setScalar(b.scale*fade*tunnel*Math.min(1,inFlight*3+opening*.58+(1-fly)*Math.min(.85,cruise*.12)))
         if(z<1)clearance()
       }
       temp.updateMatrix()
@@ -216,7 +229,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     crossings.forEach((b,i)=>{
       temp.position.set(b.x,b.y,(path.progress-b.at)*32)
       temp.rotation.set(.34+i*.23,path.progress*.9-i,.42*path.progress+i*.53)
-      temp.scale.setScalar(b.size*Math.min(1,inFlight*2.9))
+      temp.scale.setScalar(b.size*Math.min(1,inFlight*2.9)*tunnel*(path.leg===5?.35:1))
       clearance()
       temp.updateMatrix()
       blocks.setMatrixAt(count+anchors.length+debris.length+i,temp.matrix)
@@ -237,8 +250,8 @@ function canvasTunnel(canvas:HTMLCanvasElement){
     if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h}
     ctx.clearRect(0,0,w,h)
     const {path}=shot
-    const cx=w*shot.cx+h*path.x/30,cy=h*shot.cy-h*path.y/30
-    const dist=travel*24+opening*12+t*.28
+    const cx=w*(shot.cx-path.east*1.6)+h*path.x/30,cy=h*shot.cy-h*path.y/30
+    const dist=travel*24+opening*12+t*1.1
     const sorted=blocks.map(b=>({...b,z:((b.d-dist+Math.sin(b.a+t*.6)*1.45)%30+30)%30})).sort((a,b)=>b.z-a.z)
     if(path.speed)for(const b of crossings){
       sorted.push({a:Math.atan2(-b.y,b.x),r:Math.hypot(b.x,b.y),d:0,
@@ -262,6 +275,34 @@ function canvasTunnel(canvas:HTMLCanvasElement){
       ctx.fill();ctx.stroke()
       ctx.fillStyle='#160409'
       ctx.fillRect(0,-s/2,s,s);ctx.strokeRect(0,-s/2,s,s)
+      ctx.restore()
+    }
+    // A lighter version of the landing for browsers without WebGL2.
+    if(path.east>0){
+      ctx.save()
+      ctx.globalAlpha=path.east
+      ctx.translate(w*(1.5-path.east)+mx*18,h*(.72+path.altitude*.035))
+      ctx.rotate(shot.roll)
+      const unit=Math.min(w*.46,h*.52)/(1+path.altitude*.16)
+      ctx.scale(unit,unit)
+      ctx.fillStyle='#14040a'
+      ctx.strokeStyle='#9b1523'
+      ctx.lineWidth=.004
+      for(let i=-9;i<=9;i++){
+        const top=-.23+.14*(i/9)**2
+        ctx.fillRect(i*.115,top,.116,.72+Math.sin(i*87)*.19)
+        ctx.strokeRect(i*.115,top,.116,.72+Math.sin(i*87)*.19)
+      }
+      for(const x of [-.97,-.78,.78,.97]){
+        const high=Math.abs(x*1.7)-.38
+        ctx.fillRect(x,-high,.086,high)
+        ctx.strokeRect(x,-high,.086,high)
+        ctx.fillStyle='#ff2037';ctx.fillRect(x+.03,-high+.08,.007,high*.72);ctx.fillStyle='#14040a'
+      }
+      ctx.shadowColor='#ff1227';ctx.shadowBlur=9;ctx.strokeStyle='#ff2c36'
+      for(const r of [.4,.63,.7]){
+        ctx.beginPath();ctx.ellipse(0,0,r,r*(.24+.045*path.altitude),0,0,Math.PI*2);ctx.stroke()
+      }
       ctx.restore()
     }
   }

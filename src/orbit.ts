@@ -1,3 +1,4 @@
+import {orrery} from './orrery'
 import { topics, sections, num } from './content'
 import { pulse } from './effects'
 
@@ -22,11 +23,22 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
   const caption=dialog.querySelector<HTMLElement>('#caption')!
   const heading=dialog.querySelector<HTMLElement>('#heading')!
   const next=dialog.querySelector<HTMLButtonElement>('#next')!
-  let chapter=0,selected=-1,angle=0,target=0,tilt=0,delta=0
+  const render=orrery(dialog.querySelector<HTMLCanvasElement>('#cosmos')!)
+  const reset=dialog.querySelector<HTMLButtonElement>('#resetView')!
+  const tau=2*Math.PI
+  let chapter=0,selected=-1,phase=0,time=0,last=0,frame=0
+  let yaw=0,alt=0,target=0,zoom=1,desiredZoom=1
   let nodes:HTMLButtonElement[]=[]
-  let drag:{x:number;y:number;angle:number;tilt:number;id:number}|null=null
-  let dragged=false,holdHover=false,frame=0
-  const step=()=>Math.PI*2/nodes.length
+  let spins:{block:HTMLElement;x:number;y:number;vx:number;vy:number}[]=[]
+  let drag:{x:number;y:number;id:number;i:number}|null=null
+  const points=new Map<number,{x:number;y:number}>()
+  let dragged=false,pinch=0
+  const step=()=>tau/nodes.length
+  const elevation=()=>innerWidth<=720&&innerHeight>=innerWidth?.88:.33
+  const gap=()=>{
+    const [a,b]=Array.from(points.values())
+    return Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))
+  }
 
   function preview(i:number) {
     if(i===selected)return
@@ -51,33 +63,56 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
     if(!reduced)caption.animate([{opacity:.3,transform:'translateY(7px)'},{opacity:1,transform:'none'}],{duration:240})
   }
 
-  function project(){
-    const rx=Math.min(innerWidth*.34,innerHeight*.58)
-    const ry=innerHeight*(.175+tilt)
+  function draw(dt=0){
+    const ease=reduced?1:1-Math.exp(-dt*9)
+    yaw+=(target-yaw)*ease
+    zoom+=(desiredZoom-zoom)*ease
+    if(!drag&&!points.size)phase-=dt*.061
+    time+=dt
+    const {project,radius}=render(time,yaw,alt,zoom)
+    const size=Math.min(1,radius/(innerHeight*.375))
+    heading.style.fontSize=Math.min(innerHeight*.064,radius*.152*zoom)+'px'
+    // Let the planets pass in front of the title when viewed edge on.
+    heading.style.opacity=String(Math.min(1,Math.abs(alt)*4))
     nodes.forEach((node,i)=>{
-      const a=angle+i*step(),depth=Math.cos(a)
-      const scale=.88+depth*.14
-      const x=Math.sin(a)*rx, y=depth*ry
-      node.style.transform=`translate(-50%,-50%) translate3d(${x}px,${y}px,0) scale(${scale})`
-      node.style.zIndex=String(20+Math.round(depth*12))
-      node.style.setProperty('--turn',(-16-6*Math.sin(a))+'deg')
+      const a=phase+i*step()
+      const p=project(Math.sin(a),.018*Math.sin(time*1.3+i),Math.cos(a))
+      node.style.transform=`translate(-50%,-50%) translate3d(${p.x}px,${p.y}px,0) scale(${p.k*.86*Math.max(innerWidth<=720?.94:.7,size)})`
+      node.style.pointerEvents=p.y>innerHeight*.29||p.y<-innerHeight*.29?'none':'auto'
+      node.style.zIndex=String(20+Math.round(p.depth*12))
+      const spin=spins[i]
+      if(drag?.i!==i&&!reduced){
+        // Carry the flick, then settle on the nearest readable face.
+        spin.x+=spin.vx*dt;spin.y+=spin.vy*dt
+        spin.vx*=Math.exp(-7*dt);spin.vy*=Math.exp(-7*dt)
+        if(Math.hypot(spin.vx,spin.vy)<36){
+          spin.x+=(Math.round(spin.x/360)*360-spin.x)*ease*.55
+          spin.y+=(Math.round(spin.y/180)*180-spin.y)*ease*.55
+        }
+      }
+      const x=spin.x-27*Math.sin(alt)+4*Math.cos(time*.66+i)
+      const y=spin.y-17-9*Math.sin(time*.52+i)+6*Math.sin(a+yaw)
+      spin.block.style.transform=`rotateX(${x}deg) rotateY(${y}deg) rotateZ(${3*Math.sin(time*.59+i)}deg)`
     })
-    ring.style.setProperty('--ry',ry+'px')
-    ring.style.setProperty('--rx',rx+'px')
   }
-  function rotate(){
-    const d=target-angle
-    angle=reduced||Math.abs(d)<.002?target:angle+d*.14
-    project()
-    if(angle!==target)frame=requestAnimationFrame(rotate)
-    else frame=0
+  function animate(now:number){
+    if(!dialog.open)return
+    draw(Math.min(.075,(now-last)/1000))
+    last=now
+    frame=requestAnimationFrame(animate)
+  }
+  function refresh(){if(reduced)draw()}
+  function magnify(value:number){
+    desiredZoom=Math.min(1.75,Math.max(.62,value))
+    reset.textContent=Math.round(desiredZoom*100)+'%'
+    refresh()
   }
   function focusCube(i:number) {
     i=(i+nodes.length)%nodes.length
-    holdHover=true
-    target=-i*step()+Math.round((angle+i*step())/(2*Math.PI))*2*Math.PI
+    const offset=i*step()+phase
+    target=-offset+Math.round((yaw+offset)/tau)*tau
     preview(i)
-    if(!frame)rotate()
+    refresh()
     pulse()
   }
   function move(dir:number){focusCube(selected+dir)}
@@ -85,9 +120,14 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
     cancelAnimationFrame(frame)
     chapter=n
     drag=null
-    frame=tilt=angle=target=0
+    points.clear()
+    dialog.classList.remove('dragging')
+    phase=yaw=target=time=0
+    alt=elevation()
+    desiredZoom=zoom=1
+    reset.textContent='100%'
     selected=-1
-    dragged=holdHover=false
+    dragged=false
     heading.textContent=n?sections[n]:'Menu'
     next.textContent=n===0?'Intro ↗':n===sections.length-1?'Back to intro ↗':sections[n+1]+' ↗'
     next.onclick=()=>go(n===sections.length-1||n===0?0:n+1)
@@ -97,20 +137,15 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
       button.className='satellite'
       button.setAttribute('aria-label',name)
       button.style.setProperty('--delay',i*65+'ms')
+      const face=`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${icons[icon]}"/></svg>
+        <strong>${label??name}</strong>`
       button.innerHTML=`<span class="float"><span class="block">
-        <span class="face top"></span><span class="face side"></span>
-        <span class="face front">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="${icons[icon]}"/></svg>
-          <strong>${label??name}</strong>
-        </span></span></span>`
-      button.onpointerenter=e=>{
-        if(e.pointerType==='mouse'&&!drag&&!holdHover&&!frame)preview(i)
-      }
+        <span class="face top"></span><span class="face bottom"></span>
+        <span class="face side"></span><span class="face side left"></span>
+        <span class="face front">${face}</span><span class="face front back">${face}</span>
+        </span></span>`
       button.onpointermove=e=>{
-        if(e.pointerType==='mouse'&&!drag&&!frame&&(e.movementX||e.movementY)){
-          holdHover=false
-          preview(i)
-        }
+        if(e.pointerType==='mouse'&&!points.size&&(e.movementX||e.movementY))preview(i)
       }
       button.onfocus=()=>{if(button.matches(':focus-visible')&&!drag)preview(i)}
       button.onclick=e=>{
@@ -121,57 +156,89 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
       ring.append(button)
       return button
     })
+    spins=nodes.map(node=>({block:node.querySelector<HTMLElement>('.block')!,x:0,y:0,vx:0,vy:0}))
     preview(0)
-    project()
+    draw()
+    last=performance.now()
+    if(!reduced)frame=requestAnimationFrame(animate)
   }
 
-  // Preserve the original click target until the pointer actually travels.
   dialog.onpointerdown=e=>{
-    if(!e.isPrimary||e.button!==0||(e.target as Element).closest('#caption,.orbit-controls,.room-nav'))return
+    if(e.button!==0||(e.target as Element).closest('#caption,.orbit-controls,.room-nav,.lens'))return
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(points.size>1){
+      pinch=gap()
+      drag=null
+      dragged=true
+      return
+    }
+    const button=(e.target as Element).closest<HTMLButtonElement>('.satellite')
+    const i=button?nodes.indexOf(button):-1
     dragged=false
-    delta=0
-    drag={x:e.clientX,y:e.clientY,angle,tilt,id:e.pointerId}
+    drag={x:e.clientX,y:e.clientY,id:e.pointerId,i}
+    if(i>=0)preview(i)
   }
   dialog.onpointermove=e=>{
+    if(!points.has(e.pointerId))return
+    points.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(points.size>1){
+      const distance=gap()
+      magnify(desiredZoom*distance/pinch)
+      pinch=distance
+      return
+    }
     if(!drag||e.pointerId!==drag.id)return
     const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-    if(!dragged&&Math.hypot(dx,dy)<6)return
+    if(!dragged&&Math.hypot(dx,dy)<5)return
     if(!dragged){
       dialog.setPointerCapture(e.pointerId)
       dialog.classList.add('dragging')
-      cancelAnimationFrame(frame)
-      frame=0
-      dragged=holdHover=true
+      dragged=true
     }
-    const change=dx/Math.min(innerWidth,1100)*Math.PI*2
-    delta=drag.angle+change-angle
-    angle=drag.angle+change
-    tilt=Math.max(-.009,Math.min(.012,drag.tilt+dy/innerHeight*.12))
-    project()
-    preview((Math.round(-angle/step())%nodes.length+nodes.length)%nodes.length)
+    drag.x=e.clientX;drag.y=e.clientY
+    if(drag.i>=0){
+      const spin=spins[drag.i]
+      spin.x-=dy*1.1;spin.y+=dx*1.35
+      spin.vx=Math.min(920,Math.max(-920,-dy*33))
+      spin.vy=Math.min(920,Math.max(-920,dx*40))
+    }else{
+      yaw+=dx/Math.min(innerWidth,1100)*tau
+      target=yaw
+      alt=Math.max(-1.53,Math.min(1.53,alt+dy/innerHeight*3.8))
+    }
+    refresh()
   }
   dialog.onpointerup=dialog.onpointercancel=e=>{
-    if(!drag||drag.id!==e.pointerId)return
-    drag=null
-    dialog.classList.remove('dragging')
-    if(dragged)focusCube(Math.round(-(angle+Math.max(-.35,Math.min(.35,delta*2)))/step())%nodes.length)
+    points.delete(e.pointerId)
+    if(!points.size){
+      drag=null
+      dialog.classList.remove('dragging')
+    }
   }
-  // A swipe can suppress the next synthetic click on touch screens. Handle the
-  // actual tap once and cancel the follow-up click before the ring moves.
-  dialog.addEventListener('touchend',event=>{
-    const button=(event.target as Element).closest<HTMLButtonElement>('.satellite')
-    if(!button||event.touches.length||!event.cancelable)return
-    event.preventDefault()
-    if(!dragged)button.click()
+  dialog.addEventListener('wheel',e=>{
+    if((e.target as Element).closest('#caption')||e.ctrlKey)return
+    e.preventDefault()
+    magnify(desiredZoom*Math.exp(-e.deltaY*(e.deltaMode?.035:.00125)))
   },{passive:false})
+  dialog.querySelector<HTMLButtonElement>('#zoomIn')!.onclick=()=>magnify(desiredZoom*1.2)
+  dialog.querySelector<HTMLButtonElement>('#zoomOut')!.onclick=()=>magnify(desiredZoom/1.2)
+  reset.onclick=()=>{
+    phase=target=yaw=0
+    alt=elevation()
+    for(const spin of spins)spin.x=spin.y=spin.vx=spin.vy=0
+    magnify(1)
+  }
   dialog.querySelector<HTMLButtonElement>('#previous')!.onclick=()=>move(-1)
   dialog.querySelector<HTMLButtonElement>('#forward')!.onclick=()=>move(1)
   dialog.onkeydown=e=>{
+    if(e.ctrlKey||e.metaKey||e.altKey)return
     if(e.key==='ArrowRight'||e.key==='ArrowLeft'){
       e.preventDefault()
       move(e.key==='ArrowRight'?1:-1)
-    }
+    }else if(e.key==='+'||e.key==='=')magnify(desiredZoom*1.2)
+    else if(e.key==='-')magnify(desiredZoom/1.2)
+    else if(e.key==='0')reset.click()
   }
-  addEventListener('resize',()=>{if(dialog.open)project()})
+  addEventListener('resize',()=>{if(dialog.open)refresh()})
   return show
 }

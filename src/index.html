@@ -65,9 +65,10 @@
     <button id="audio" aria-pressed="false"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span>Sound <span id="mode">Off</span></button>
   </footer>
   <dialog id="details" aria-labelledby="heading">
+    <canvas id="cosmos" aria-hidden="true"></canvas>
     <div class="room-nav">
       <button id="close" aria-label="Back to flight">← Back</button>
-      <span class="hint">Drag to rotate</span>
+      <span class="hint">Drag space to orbit · Drag a cube to spin</span>
       <button id="next"></button>
     </div>
     <div class="orbit">
@@ -78,6 +79,11 @@
     <div class="orbit-controls">
       <button id="previous" aria-label="Previous topic">←</button>
       <button id="forward" aria-label="Next topic">→</button>
+    </div>
+    <div class="lens" aria-label="Orbit view">
+      <button id="zoomOut" aria-label="Zoom out">−</button>
+      <button id="resetView" aria-label="Reset camera">100%</button>
+      <button id="zoomIn" aria-label="Zoom in">+</button>
     </div>
   </dialog>
   <div id="boot">
