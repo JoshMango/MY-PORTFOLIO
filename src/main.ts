@@ -4,7 +4,7 @@ import {makeOrbit} from './orbit'
 import {scramble,toggleAudio,pulse} from './effects'
 import {assemble} from './portrait'
 import {launchInterface,shotAt} from './arrival'
-import {makeGate} from './gate'
+import {copyGate,labelGate,makeGate} from './gate'
 
 const $=<E extends HTMLElement=HTMLElement>(selector:string)=>document.querySelector<E>(selector)!
 const dialog=$<HTMLDialogElement>('#details')
@@ -36,25 +36,21 @@ const draw= (now:number)=>{
   mx+=(px-mx)*ease;my+=(py-my)*ease
   const t=reduced?0:now/1000
   const fly=Math.min(1,travel*1.3)
-  const shot=shotAt(Math.max(0,(now-launched)*.001),fly,opening)
+  const shot=shotAt(Math.max(0,(now-launched)*.001),fly,opening,t)
   space.style.setProperty('--cx',shot.cx*100+'%')
   space.style.setProperty('--cy',shot.cy*100+'%')
   space.style.setProperty('--flash',String(shot.flash))
   space.style.setProperty('--cover',String((1-fly)*Math.min(1,shot.time*.6)))
-  home.style.opacity=String(Math.max(0,1-travel*2.25))
+  const breakup=Math.min(1,travel/.55)
+  home.style.opacity=breakup===1?'0':'1'
+  home.style.setProperty('--copy',String(Math.max(0,1-travel*2.9)))
+  home.style.setProperty('--break',String(breakup))
   home.style.transform=`scale(${1+fly*.65})`
   home.style.setProperty('--dx',mx*11+shot.x+'px')
   home.style.setProperty('--dy',-my*8+shot.y+'px')
-  home.style.setProperty('--ink',String(Math.max(0,Math.min(1,shot.time-1))))
-  if(!expanded&&travel<.45)drawInk?.(shot)
-  const diff=travel-index
-  if(index>0){
-    const approach=Math.max(0,1-Math.abs(diff)*3.6)
-    gate.style.opacity=String(approach*Math.max(0,1-opening**3*1.7))
-    gate.style.pointerEvents=approach>.5?'auto':'none'
-    spinner.draw(t,dt,mx,my)
-    gate.style.transform=`translate(-50%,-50%) scale(${(.08+.92*approach)*(1+opening**2*6)}) rotate(${(1-approach)*-38+opening*16}deg)`
-  }
+  home.style.setProperty('--ink',String(Math.max(0,Math.min(1,shot.time-1))*(1-breakup)))
+  if(!expanded&&breakup<1)drawInk?.(shot,breakup)
+  spinner.draw(t,dt,mx,my,shot,index,origin,travel,opening)
   world(t,travel,opening,mx,my,shot)
 }
 function tick(now:number){
@@ -102,14 +98,12 @@ function select(n:number){
     duration=reduced?0:Math.abs(n-index)===1?1720:1100
     pulse()
     if(index&&!reduced&&Math.abs(travel-index)<.22){
-      const old=gate.cloneNode(true) as HTMLElement
-      old.className='leaving'
-      old.inert=true
+      const old=copyGate(gate)
       gate.after(old)
       const forward=n>index
       const flight=old.animate([
         {transform:gate.style.transform,opacity:1},
-        {transform:forward?'translate(-140%,-38%) scale(3.4) rotate(-22deg)':'translate(-50%,-50%) scale(.06) rotate(24deg)',opacity:0}
+        {transform:`translate(-50%,-50%) translate(${forward?-86:86}vw,10vh) scale(3.4) rotate(${forward?-22:22}deg)`,opacity:0}
       ],{duration:490,easing:'cubic-bezier(.3,0,.2,1)'})
       flight.onfinish=()=>old.remove()
     }
@@ -120,8 +114,7 @@ function select(n:number){
   home.inert=!!n
   gate.hidden=!n
   if(n){
-    $('#counter').textContent=$('#cube .back small').textContent=num(n)+' / '+num(end)
-    $('#section').textContent=$('#cube .back strong').textContent=sections[n]
+    labelGate(gate,n)
     cube.setAttribute('aria-label','Enter '+sections[n])
   }
   $('#cue').textContent=n===end?'Back to start':n?'Scroll to continue':'Scroll to explore'

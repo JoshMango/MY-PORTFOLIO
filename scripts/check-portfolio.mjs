@@ -32,8 +32,17 @@ try {
     const label=live?'live':'local'+i
     await page.waitForTimeout(4700)
     await page.screenshot({path:'.work/'+label+'-home.jpg',quality:93})
+    const distant=page.locator('.gate[inert]:visible').filter({hasText:'Roles'})
+    const preview=await distant.boundingBox()
+    assert.ok(preview&&preview.width>20&&preview.width<100)
     await page.mouse.wheel(0,360)
-    await page.waitForTimeout(1900)
+    await page.waitForFunction(()=>{
+      const gate=document.querySelector('#gate')
+      const width=gate.getBoundingClientRect().width
+      return width>gate.clientWidth*.25&&width<gate.clientWidth*.65&&Number(gate.style.opacity)>.9
+    },undefined,{timeout:4000})
+    await page.waitForFunction(()=>document.querySelector('#gate').style.getPropertyValue('--hint')==='1')
+    await page.waitForTimeout(350)
     await page.screenshot({path:'.work/'+label+'-cube.jpg',quality:90})
     const gate=page.locator('#cube .solid')
     assert.equal(await gate.locator('.face').count(),6)

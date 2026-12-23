@@ -6,7 +6,7 @@ function smooth(x:number){
 
 // Normalized screen coordinates are shared by the lens flare, WebGL projection
 // and portrait canvas. Keep the first impact centered, then reframe the shot.
-export function shotAt(time:number,fly:number,opening:number){
+export function shotAt(time:number,fly:number,opening:number,t=0){
   const phone=innerWidth<=720&&innerWidth<=innerHeight
   const pan=smooth((time-.82)/1.85)*(1-fly)
   const kick=(start:number)=>time<start?0:Math.exp(-7*(time-start))
@@ -17,7 +17,9 @@ export function shotAt(time:number,fly:number,opening:number){
   const cx=.5+(phone?.05:.157)*pan+x/innerWidth
   const cy=.5-(phone?.15:.01)*pan-opening*.14*fly+y/innerHeight
   const flash=smooth((time-.04)/.27)*(1-smooth((time-.31)/1.32))
-  return {time,cx,cy,x,y,flash,roll:impact*.022*Math.sin(time*62),
+  const idle=smooth((time-1.55)/1.45)*(1-opening*.75)
+  const sway={x:idle*.082*Math.sin(t*.47),y:idle*.071*Math.sin(t*.69),fov:idle*.87*Math.sin(t*.53)}
+  return {time,cx,cy,x,y,flash,sway,roll:impact*.022*Math.sin(time*62)+idle*.012*Math.sin(t*.38),
     fov:53+17*(1-smooth((time-.24)/1.4))-impact*5}
 }
 export type Shot=ReturnType<typeof shotAt>

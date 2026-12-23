@@ -70,7 +70,7 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     const size=beam?.48+rand()*2.2:.065+Math.pow(rand(),2.5)*1.28
     return {x:Math.cos(a)*radius,y:Math.sin(a)*radius,z:rand()*58,
       size,depth:beam?size+rand()*12:size,
-      rot:beam?.035:2,phase:rand()*9,spin:rand()-.5}
+      beam,phase:rand()*9,spin:rand()-.5}
   })
   // Art-directed foreground objects frame the opening pose.
   const anchors=mobile?
@@ -151,25 +151,36 @@ export function makeWorld(canvas: HTMLCanvasElement) {
     particles.material.uniforms.dist.value=dist
     particles.material.uniforms.arrival.value=Math.min(3,shot.time)
     const {cx:focusX,cy:focusY,time}=shot
-    camera.fov=shot.fov
+    camera.fov=shot.fov+shot.sway.fov
     camera.setViewOffset(w,h,w*(.5-focusX),h*(.5-focusY),w,h)
     const aim=Math.min(1,time*.45)
-    camera.position.set(mx*.37*aim+Math.sin(travel*3)*.6,my*.32*aim+Math.sin(travel*5)*.32,0)
+    camera.position.set(mx*.37*aim+Math.sin(travel*3)*.6+shot.sway.x,
+      my*.32*aim+Math.sin(travel*5)*.32+shot.sway.y,0)
     camera.rotation.z=Math.sin(travel*3.14)*.15+opening*.46+shot.roll
     for(let i=0;i<count;i++){
-      const a=items[i], z=((a.z-dist-(a.rot>1?t*.54:0))%58+58)%58
-      const phase=a.phase+t*.27
-      temp.position.set(a.x+Math.sin(phase)*a.rot*.18,a.y+Math.cos(phase)*a.rot*.16,-z)
-      temp.rotation.set(Math.sin(phase)*a.rot*.48,Math.cos(phase)*a.rot*.69,a.rot*(a.spin*t*.1+a.phase))
+      const a=items[i], z=((a.z-dist-(a.beam?0:t*.54))%58+58)%58
+      const phase=a.phase+t*(.63+a.spin*.42)
+      if(a.beam){
+        // Slide the long blocks along the tunnel independently. Keep their
+        // axes roughly aligned so their edges still point toward the light.
+        const lift=Math.sin(phase*1.18+a.x)
+        const slide=Math.sin(phase*.83+a.y)*(1.2+a.depth*.11)
+        temp.position.set(a.x+Math.cos(phase)*.54,a.y+lift*.74,-z+slide)
+        temp.rotation.set(lift*.052,Math.cos(phase)*.062,.035*a.phase+Math.sin(phase+a.y)*.09)
+      }else{
+        temp.position.set(a.x+Math.sin(phase)*.45,a.y+Math.cos(phase*1.21)*.52,-z)
+        temp.rotation.set(Math.sin(phase)*.96,Math.cos(phase)*1.38,2*(a.spin*t*.1+a.phase))
+      }
       const k=Math.min(1,(58-z)*.25)
       temp.scale.set(k*a.size,k*a.size,k*a.depth)
       project(i,time,a.phase)
     }
     anchors.forEach(([x,y,s,r],i)=>{
-      const z=4.6
-      const a=t*.36+i*8
-      temp.position.set((x-focusX)*w/h*z,(focusY-y)*z+Math.sin(a)*.038,-z+travel*7)
-      temp.rotation.set(.38+Math.sin(a)*.19,r*1.8+t*.085,r+Math.sin(a)*.14)
+      const a=t*(.72+r*.23)+i*8
+      const z=4.6+.23*Math.sin(a*.83+i)
+      temp.position.set((x-focusX)*w/h*4.6+Math.cos(a)*.095,
+        (focusY-y)*4.6+Math.sin(a*1.18)*.15,-z+travel*7)
+      temp.rotation.set(.38+Math.sin(a)*.27,r*1.8+t*.14,r+Math.sin(a*.86)*.22)
       temp.scale.setScalar(s*z*(1-fly))
       project(count+i,time,i*.347+.21)
     })
@@ -207,16 +218,18 @@ function canvasTunnel(canvas:HTMLCanvasElement){
     ctx.clearRect(0,0,w,h)
     const cx=w*shot.cx,cy=h*shot.cy
     const dist=travel*24+opening*12+t*.28
-    const sorted=blocks.map(b=>({...b,z:((b.d-dist)%30+30)%30})).sort((a,b)=>b.z-a.z)
+    const sorted=blocks.map(b=>({...b,z:((b.d-dist+Math.sin(b.a+t*.6)*1.45)%30+30)%30})).sort((a,b)=>b.z-a.z)
     for(const b of sorted){
       if(b.z<.5)continue
       const f=shot.time<3?launch(shot.time,b.a):1
       if(!f)continue
-      const k=h*f/(b.z+(1-f)*24),s=b.size*k*f
+      const k=h*f/(b.z+(1-f)*24)*(1-shot.sway.fov*.02),s=b.size*k*f*Math.min(1,30-b.z)
+      const phase=b.a+t*(.63+b.size*.24)
       ctx.save()
-      ctx.translate(cx-mx*k,cy+my*k)
-      ctx.rotate(b.a+Math.sin(travel*3.14)*.16+shot.roll)
-      ctx.translate(b.r*k,0)
+      ctx.translate(cx-(mx+shot.sway.x)*k,cy+(my+shot.sway.y)*k)
+      ctx.rotate(b.a+Math.sin(travel*3.14)*.16+shot.roll+Math.cos(phase)*.046)
+      ctx.translate((b.r+Math.sin(phase)*.35)*k,0)
+      ctx.rotate(Math.sin(phase*1.23)*.14)
       ctx.strokeStyle='#c51c27'
       ctx.fillStyle='#740611'
       ctx.beginPath()

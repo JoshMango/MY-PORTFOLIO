@@ -204,9 +204,48 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     }
   }
 
-  return (shot:Shot)=>{
+  // Drive the tears and glyph positions from distance alone. Reversing
+  // direction retraces the same paths, even halfway through a scan line.
+  const bands=Array.from({length:100},(_,i)=>({
+    start:noise(i+217)*.32+Math.abs(i-35)*.003,
+    shear:noise(i+614)-.5,
+    shift:0,progress:0
+  }))
+  function fragment(frame:Frame,p:number){
+    const tick=Math.floor(25*p)
+    const unit=frame.image.width/size
+    ctx.globalAlpha=.34*clamp(1-p*3)
+    ctx.drawImage(frame.halo,0,0,size,size)
+    bands.forEach((band,i)=>{
+      const d=clamp((p-band.start)/(1-band.start))
+      const flicker=noise(tick*105+i)
+      band.progress=d
+      band.shift=(band.shear*160+(flicker-.5)*94)*Math.sin(d*Math.PI)
+      if(d>=.38)return
+      ctx.globalAlpha=.84*(1-d/.38)
+      const y=i*10
+      ctx.drawImage(frame.image,0,y*unit,frame.image.width,10*unit,band.shift,y,size,10)
+      if(d>.07&&flicker>.85){
+        ctx.fillStyle='#ff163c'
+        ctx.fillRect(500+band.shear*650,y,120*flicker,2)
+      }
+    })
+    for(const dot of frame.dots){
+      const band=bands[Math.floor(dot.y/10)]
+      const d=clamp((band.progress-dot.seed*.12)/.88)
+      if(d<=0||d>=1)continue
+      const side=dot.x<500?-1:1
+      const x=dot.x+band.shift+side*d*d*(110+dot.seed*470)
+      const y=dot.y+d*d*((dot.y-440)*.58+band.shear*260)
+      ctx.globalAlpha=clamp(10*d)*clamp((1-d)*2.1)*(.48+dot.seed*.52)
+      glyph(x,y,dot.color,dot.seed*243+tick,11+d*(7+dot.seed*10))
+    }
+  }
+
+  let pausedAt:number|undefined,pausedDuration=0
+  return (shot:Shot,breakup:number)=>{
     const elapsed=shot.time
-    if(elapsed>=3&&elapsed-last<1/30&&!scatter)return
+    if(elapsed>=3&&elapsed-last<1/30&&!scatter&&!breakup&&pausedAt===undefined)return
     const dt=Math.min(.07,elapsed-last)
     const resolution=Math.min(1152,Math.ceil(canvas.clientWidth*devicePixelRatio))
     if(last<0||canvas.width!==resolution){
@@ -229,7 +268,16 @@ export function assemble(canvas:HTMLCanvasElement,portrait:HTMLImageElement){
     }
     scatter=undefined
     canvas.classList.add('ink')
-    const t=elapsed-3,cycle=4.1
+    if(breakup>0){
+      pausedAt??=elapsed
+      fragment(frames[active],breakup)
+      return
+    }
+    if(pausedAt!==undefined){
+      pausedDuration+=elapsed-pausedAt
+      pausedAt=undefined
+    }
+    const t=elapsed-3-pausedDuration,cycle=4.1
     const phase=t%cycle
     // Cut between distinct poses halfway through each scan-line break.
     const burst=t<cycle-.32?0:clamp(1-Math.min(phase,cycle-phase)/.32)
