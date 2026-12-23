@@ -102,7 +102,11 @@ try {
     await page.mouse.move(530,320,{steps:8})
     await page.mouse.up()
     const released=await cubes.first().boundingBox()
-    await page.waitForTimeout(165)
+    // A fixed sleep can end before the next paint on a software renderer.
+    // Sample three actual frames so that ordinary orbital drift stays small.
+    await page.evaluate(()=>new Promise(done=>{
+      requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>done())))
+    }))
     const coasting=await cubes.first().boundingBox()
     assert.ok(Math.abs(coasting.x-released.x)>6,'Orbit camera should coast after a flick')
     await page.waitForTimeout(900)

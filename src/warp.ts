@@ -4,7 +4,7 @@ const ramp=(v:number,lo:number,hi:number)=>{
   return x*x*(3-2*x)
 }
 
-export type OrbitView={x:number;y:number;scale:number;angle:number}
+export type OrbitView={x:number;y:number;scale:number;angle:number;arrival:number}
 
 // The same perspective corridor spans both sides of the dialog's top layer.
 // Swap scenes only at full occlusion. Every other frame is reversible.
@@ -20,7 +20,7 @@ export function makeWarp(dialog:HTMLDialogElement){
   }))
   let active=false,frame=0,opening=0
   const root=document.body
-  const view:OrbitView={x:0,y:0,scale:1,angle:0}
+  const view:OrbitView={x:0,y:0,scale:1,angle:0,arrival:1}
   const room=dialog.querySelectorAll<HTMLElement>('.room-nav,#caption,.orbit-controls,.lens')
   const flight=root.querySelectorAll<HTMLElement>('header,footer,#rail')
   const gate=document.querySelector<HTMLElement>('#gate')!
@@ -31,7 +31,7 @@ export function makeWarp(dialog:HTMLDialogElement){
   }
   function clearRoom(){
     view.x=view.y=view.angle=0
-    view.scale=1
+    view.scale=view.arrival=1
     room.forEach(el=>el.style.opacity='')
   }
   function finish(){
@@ -80,6 +80,7 @@ export function makeWarp(dialog:HTMLDialogElement){
         view.y=dy*settle
         view.angle=-roll*.384*settle
         view.scale=1+peak*peak*2*settle
+        view.arrival=p<.5?1:Math.min(1,(p-.5)/.45)
         room.forEach(el=>el.style.opacity=veil)
       }else{
         gate.style.translate=space.style.translate=dx+'px '+dy+'px'

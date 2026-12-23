@@ -88,12 +88,16 @@ export function makeOrbit(dialog:HTMLDialogElement,go:(i:number)=>void,reduced:b
     const size=Math.min(1,radius/(innerHeight*.375))
     heading.style.fontSize=Math.min(innerHeight*.064,radius*.152*zoom)+'px'
     // Let the planets pass in front of the title when viewed edge on.
-    heading.style.opacity=String(Math.min(1,Math.abs(alt)*4))
+    heading.style.opacity=String(Math.min(1,Math.abs(alt)*4,view.arrival*2))
     nodes.forEach((node,i)=>{
       const a=phase+i*step()
       const p=project(Math.sin(a),.018*Math.sin(time*1.3+i),Math.cos(a))
-      const x2=view.x+c*p.x-s*p.y,y2=view.y+s*p.x+c*p.y
-      node.style.transform=`translate(-50%,-50%) translate3d(${x2}px,${y2}px,0) rotate(${view.angle}rad) scale(${view.scale*p.k*.67*Math.max(innerWidth<=720?1:.77,size)})`
+      // Stagger the cubes on the camera timeline, including on a skipped frame.
+      const delay=.32*i/Math.max(1,nodes.length-1)
+      const remaining=Math.min(1,(1-view.arrival)/(1-delay))**3
+      const x2=view.x+c*p.x-s*p.y,y2=view.y+s*p.x+c*p.y+innerHeight*.06*remaining
+      const scale=(1-.88*remaining)*view.scale*p.k*.67*Math.max(innerWidth<=720?1:.77,size)
+      node.style.transform=`translate(-50%,-50%) translate3d(${x2}px,${y2}px,0) rotate(${view.angle}rad) scale(${scale})`
       node.style.pointerEvents=p.y>innerHeight*.29||p.y<-innerHeight*.29?'none':'auto'
       node.style.zIndex=String(20+Math.round(p.depth*12))
       const spin=spins[i]

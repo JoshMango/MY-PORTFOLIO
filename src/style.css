@@ -281,15 +281,16 @@ dialog[open].menu {animation:emerge .82s cubic-bezier(.2,.7,.22,1) both}
   position:absolute;left:50%;top:var(--center);transform:translate(-50%,-50%);letter-spacing:.02em;
   font:800 min(4.65vw,6.5vh)/1 var(--tech);color:#fff8ef;margin:0;
   text-shadow:0 0 35px #ff102e,0 3px 12px #120003;pointer-events:none;
-  animation:materialize .6s .14s backwards;
 }
+.menu #heading {animation:materialize .6s .14s backwards}
 #ring {position:absolute;left:50%;top:var(--center)}
 .satellite {
   --size:min(14.2vh,17vw);position:absolute;top:0;left:0;width:var(--size);height:var(--size);
   color:#fff;touch-action:none;cursor:grab;
 }
 .satellite .float,.satellite .block {position:absolute;inset:0;transform-style:preserve-3d;display:block}
-.satellite .float {perspective:calc(var(--size)*5);animation:arrive .65s var(--delay) cubic-bezier(.22,.84,.32,1) both}
+.satellite .float {perspective:calc(var(--size)*5)}
+.menu .satellite .float {animation:arrive .65s var(--delay) cubic-bezier(.22,.84,.32,1) both}
 @keyframes arrive {from{scale:.12;opacity:0;translate:0 6vh}to{scale:1;opacity:1;translate:0 0}}
 .satellite .block {will-change:transform}
 .chip {

@@ -8,7 +8,11 @@ const shades=['#380410','#450713','#13040a','#25020a','#a11524','#0f0207']
 // the DOM buttons. A point above the orbital plane stays above it in world
 // space even as the observer passes under the plane.
 export function orrery(canvas:HTMLCanvasElement){
-  const ctx=canvas.getContext('2d')!
+  const screen=canvas.getContext('2d')!
+  const sky=document.createElement('canvas')
+  const snapshot=sky.getContext('2d')!
+  let saved=false,lastPaint=-1,lastYaw=0,lastAlt=0,lastZoom=0
+  let skyTime=0,previous=0
   let seed=599
   const random=()=> (seed=seed*16807%2147483647)/2147483647
   const stars=Array.from({length:1350},()=>({
@@ -19,13 +23,17 @@ export function orrery(canvas:HTMLCanvasElement){
     scale:.009+random()**3*.079,spin:random()-.5
   }))
   let width=0,height=0
-  return (time:number,yaw:number,alt:number,zoom:number,view:OrbitView)=>{
+  return (elapsed:number,yaw:number,alt:number,zoom:number,view:OrbitView)=>{
     const w=innerWidth,h=innerHeight,phone=w<=720&&h>=w
     if(width!==w||height!==h){
       width=w;height=h
       const dpi=Math.min(devicePixelRatio,1.65)
       canvas.width=w*dpi;canvas.height=h*dpi
-      ctx.setTransform(dpi,0,0,dpi,0,0)
+      screen.setTransform(dpi,0,0,dpi,0,0)
+      sky.width=canvas.width;sky.height=canvas.height
+      snapshot.setTransform(dpi,0,0,dpi,0,0)
+      saved=false
+      lastPaint=-1
     }
     const c=Math.cos(yaw),s=Math.sin(yaw),up=Math.sin(alt),forward=Math.cos(alt)
     const radius=Math.min(w*.344,h*.484,h*.178/(Math.abs(up)+.055))
@@ -36,11 +44,36 @@ export function orrery(canvas:HTMLCanvasElement){
       const k=5.4/(distance-depth)
       return {x:(x*c+z*s)*radius*k,y:(ground*up-y*forward)*radius*k,depth,k}
     }
+    const cx=w*.5,cy=h*(phone?.35:.36)
+    const moved=lastYaw!==yaw||lastAlt!==alt||lastZoom!==zoom
+    const warping=view.scale>1
+    // Pause the sky's local clock with its texture so the first live frame
+    // continues at the exact rock and star positions in the last composite.
+    if(elapsed<previous){skyTime=0;saved=false;lastPaint=-1}
+    if(!warping&&!saved)skyTime+=elapsed-previous
+    previous=elapsed
+    const time=skyTime
+    // Move a single render of the distant sky through the warp. The planets
+    // keep animating at display rate and camera input invalidates the cache.
+    const composite=()=>{
+      screen.clearRect(0,0,w,h)
+      screen.save()
+      screen.translate(cx+view.x,cy+view.y)
+      screen.rotate(view.angle)
+      screen.scale(view.scale,view.scale)
+      screen.drawImage(sky,-cx,-cy,w,h)
+      screen.restore()
+    }
+    if(warping&&saved&&!moved){
+      composite()
+      return {project,radius}
+    }
+    if(!warping&&!saved&&!moved&&time-lastPaint<.031)return {project,radius}
+    lastPaint=time;lastYaw=yaw;lastAlt=alt;lastZoom=zoom
+    const ctx=warping?snapshot:screen
     ctx.clearRect(0,0,w,h)
     ctx.save()
-    ctx.translate(w*.5+view.x,h*(phone?.35:.36)+view.y)
-    ctx.rotate(view.angle)
-    ctx.scale(view.scale,view.scale)
+    ctx.translate(cx,cy)
     for(const star of stars){
       const p=project(star.x,star.y,star.z)
       if(p.k<0||p.k>6)continue
@@ -96,6 +129,8 @@ export function orrery(canvas:HTMLCanvasElement){
       ctx.fillRect(p.x,p.y,p.k*1.5,p.k*1.5)
     }
     ctx.restore()
+    saved=warping
+    if(warping)composite()
     return {project,radius}
   }
 }
